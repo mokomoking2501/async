@@ -11,7 +11,3 @@ import {
   "moonbitlang/core/debug",
   "Afate2023/async/internal/test_util",
 } for "test"
-
-options(
-  targets: { "integration.wasm.mbt": [ "wasm" ] },
-)

@@ -13,62 +13,36 @@
 // limitations under the License.
 
 ///|
-/// This function is used for integration of `moonbitlang/async`
-/// into the MoonBit toolchain, do not call directly.
-#coverage.skip
-#cfg(target="native")
-#doc(hidden)
-pub fn run_async_main(main : async () -> Unit) -> Unit {
-  @event_loop.with_event_loop(() => main()) catch {
-    @event_loop.KilledBySignal(signal) =>
-      @event_loop.terminate_process_by_signal(signal)
-    err => {
-      eprintln(err.to_string())
-      exit(1)
-    }
-  }
+/// Run `f` on a new event loop of the calling task until `f` and every task
+/// it spawned have finished; raises the error of `f`.
+///
+/// moon provides `async fn main` and `async test` only for the package
+/// `moonbitlang/async`, so programs and tests on this fork call `run`
+/// instead: a FreeRTOS task body calls it once, a test wraps its body
+/// (`test "..." { @async.run(() => { ... }) }`).
+pub fn run(f : async () -> Unit) -> Unit raise {
+  @event_loop.with_event_loop(() => with_task_group(_ => f()))
 }
 
 ///|
-/// Set a custom event loop implementation
-/// instead of using `moonbitlang/async`'s default one.
-/// If a user-provided event loop is present,
-/// `moonbitlang/async` will spawn its own loop in a dedicated thread
-/// to integrate with the user-provided loop.
-///
-/// For what a custom event loop should provide,
-/// see `@external_loop_integration.ExternalEventLoop`.
-///
-/// `set_external_event_loop` MUST be invoked before `moonbitlang/async`
-/// actually starts the event loop, for example inside `fn init`.
-/// It is possible to invoke `set_external_event_loop` inside `async fn main` as well.
-/// But in this case, it must be invoked before running any actual async code.
-/// For example, a CLI program may invoke `set_external_event_loop` in `async fn main`
-/// after processing command line arguments and (synchronous) event loop initialization.
-///
-/// When using an external event loop, all MoonBit code are still run in the main thread.
-/// `moonbitlang/async` will only spawn its waiting part in a dedicated thread.
-/// As a consequence, even if an external event loop is used,
-/// `moonbitlang/async` may still modify state of the main thread, such as changing signal mask.
-#cfg(target="native")
-pub using @event_loop {set_external_event_loop}
+/// An event source polled by the event loop (network stack, driver), see
+/// `add_poller`.
+pub using @event_loop {type Poller}
 
 ///|
-#cfg(target="native")
-extern "C" fn exit(code : Int32) = "exit"
+/// Register an event source with the event loops of this task: `poll` runs
+/// on every iteration after the ready tasks, handles what arrived, wakes the
+/// tasks waiting for it and returns when it must run again (`now()`
+/// milliseconds), or `None` when only a notification can give it work.
+/// Other tasks and ISRs notify the loop from C with `async_rt_notify()` /
+/// `async_rt_notify_from_isr()`.
+pub using @event_loop {add_poller}
 
 ///|
-#coverage.skip
-#cfg(target="js")
-#doc(hidden)
-pub fn run_async_main(main : async () -> Unit) -> Unit {
-  let _ = @coroutine.spawn <| () => {
-    main() catch {
-      err => {
-        eprintln(err.to_string())
-        panic()
-      }
-    }
-  }
-  @event_loop.reschedule()
-}
+/// Suspend the current task until it is woken (typically by a poller), as a
+/// task blocked on I/O, which the dead lock check does not count.
+pub using @event_loop {suspend_io}
+
+///|
+/// Make the next wait of the event loop return at once.
+pub using @event_loop {notify}

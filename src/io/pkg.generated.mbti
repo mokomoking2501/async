@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonbitlang/async/io"
+package "Afate2023/async/io"
 
 import {
   "moonbitlang/core/debug",

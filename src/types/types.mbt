@@ -51,4 +51,5 @@ pub(all) enum Platform {
   Linux = 0
   MacOS = 1
   Windows = 2
+  FreeRtos = 3
 }

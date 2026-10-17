@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonbitlang/async/internal/bytes_util"
+package "Afate2023/async/internal/bytes_util"
 
 // Values
 pub fn ascii_to_string(BytesView) -> String

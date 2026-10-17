@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonbitlang/async/internal/test_util"
+package "Afate2023/async/internal/test_util"
 
 // Values
 #callsite(autofill(loc))

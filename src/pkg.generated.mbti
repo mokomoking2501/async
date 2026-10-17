@@ -1,16 +1,18 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonbitlang/async"
+package "Afate2023/async"
 
 import {
-  "moonbitlang/async/aqueue",
-  "moonbitlang/async/cond_var",
-  "moonbitlang/async/external_loop_integration",
-  "moonbitlang/async/semaphore",
-  "moonbitlang/async/types",
+  "Afate2023/async/aqueue",
+  "Afate2023/async/cond_var",
+  "Afate2023/async/internal/event_loop",
+  "Afate2023/async/semaphore",
+  "Afate2023/async/types",
   "moonbitlang/core/debug",
 }
 
 // Values
+pub fn add_poller(() -> Int64?) -> @event_loop.Poller
+
 pub async fn[X] all(ArrayView[async () -> X], max_concurrent? : Int) -> Array[X]
 
 #callsite(autofill(loc))
@@ -23,6 +25,8 @@ pub fn is_being_cancelled() -> Bool
 #deprecated
 pub fn is_cancellation_error(Error) -> Bool
 
+pub fn notify() -> Unit
+
 pub fn now() -> Int64
 
 pub async fn pause() -> Unit noraise
@@ -33,11 +37,13 @@ pub async fn[X] protect_from_cancel(async () -> X) -> X nocancel
 
 pub async fn[X] retry(RetryMethod, max_retry? : Int, fatal_error? : (Error) -> Bool, async () -> X) -> X
 
+pub fn run(async () -> Unit) -> Unit raise
+
 pub fn set_deadlock_handler((Array[SourceLoc]) -> Unit) -> Unit
 
-pub fn set_external_event_loop(&@external_loop_integration.ExternalEventLoop) -> Unit
-
 pub async fn sleep(Int) -> Unit noraise
+
+pub async fn suspend_io() -> Unit
 
 #deprecated
 pub async fn[X] with_cancellation_handler(async () -> X, handler~ : async () -> Unit) -> X
@@ -109,6 +115,8 @@ pub async fn Timer::wait(Self) -> Unit
 
 // Type aliases
 pub using @cond_var {type Cond as CondVar}
+
+pub using @event_loop {type Poller}
 
 pub using @aqueue {type Queue}
 

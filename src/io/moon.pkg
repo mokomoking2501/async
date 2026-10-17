@@ -9,12 +9,10 @@ import {
 
 import {
   "Afate2023/async",
-  "Afate2023/async/fs",
   "Afate2023/async/internal/test_util",
 } for "test"
 
 import {
   "Afate2023/async",
-  "Afate2023/async/fs",
   "Afate2023/async/internal/bytes_util",
 } for "wbtest"

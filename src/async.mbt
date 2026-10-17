@@ -20,8 +20,7 @@
 /// Program supporting Wasm backend should always use `platform`
 /// instead of `#cfg` to detect current operating system.
 ///
-/// Currently supported operating systems: `Linux`, `MacOS`, `Windows`.
-#cfg(any(target="native", target="wasm"))
+/// Supported: `FreeRtos` on the target, `Linux`, `MacOS`, `Windows` for host tests.
 pub using @event_loop {platform}
 
 ///|
@@ -169,7 +168,6 @@ pub using @event_loop {now}
 /// the runtime will ignore the deadlock and continue execution,
 /// disabling deadlock detection in effect.
 /// Note that the program will likely hang forever in this case.
-#cfg(any(target="native", target="wasm"))
 pub using @event_loop {set_deadlock_handler}
 
 ///|
