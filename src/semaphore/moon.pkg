@@ -1,9 +1,9 @@
 import {
-  "moonbitlang/async/internal/coroutine",
-  "moonbitlang/async/internal/cancellable_queue",
+  "Afate2023/async/internal/coroutine",
+  "Afate2023/async/internal/cancellable_queue",
 }
 
 import {
-  "moonbitlang/async",
-  "moonbitlang/async/internal/test_util",
+  "Afate2023/async",
+  "Afate2023/async/internal/test_util",
 } for "test"

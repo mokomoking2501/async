@@ -1,15 +1,15 @@
 import {
   "moonbitlang/core/cmp",
-  "moonbitlang/async/internal/coroutine",
-  "moonbitlang/async/internal/event_loop",
-  "moonbitlang/async/aqueue",
-  "moonbitlang/async/semaphore",
-  "moonbitlang/async/cond_var",
+  "Afate2023/async/internal/coroutine",
+  "Afate2023/async/internal/event_loop",
+  "Afate2023/async/aqueue",
+  "Afate2023/async/semaphore",
+  "Afate2023/async/cond_var",
 }
 
 import {
   "moonbitlang/core/debug",
-  "moonbitlang/async/internal/test_util",
+  "Afate2023/async/internal/test_util",
 } for "test"
 
 options(

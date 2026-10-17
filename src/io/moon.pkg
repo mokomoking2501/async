@@ -3,18 +3,18 @@ import {
   "moonbitlang/core/json",
   "moonbitlang/core/cmp",
   "moonbitlang/core/int",
-  "moonbitlang/async/internal/coroutine",
-  "moonbitlang/async/internal/io_buffer",
+  "Afate2023/async/internal/coroutine",
+  "Afate2023/async/internal/io_buffer",
 }
 
 import {
-  "moonbitlang/async",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/internal/test_util",
+  "Afate2023/async",
+  "Afate2023/async/fs",
+  "Afate2023/async/internal/test_util",
 } for "test"
 
 import {
-  "moonbitlang/async",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/internal/bytes_util",
+  "Afate2023/async",
+  "Afate2023/async/fs",
+  "Afate2023/async/internal/bytes_util",
 } for "wbtest"

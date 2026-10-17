@@ -5,26 +5,26 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/debug",
   "moonbitlang/core/encoding/utf8",
-  "moonbitlang/async/os_error",
-  "moonbitlang/async/internal/coroutine",
-  "moonbitlang/async/internal/fd_util",
-  "moonbitlang/async/internal/c_buffer",
-  "moonbitlang/async/internal/os_string",
-  "moonbitlang/async/internal/env_util",
-  "moonbitlang/async/external_loop_integration",
+  "Afate2023/async/os_error",
+  "Afate2023/async/internal/coroutine",
+  "Afate2023/async/internal/fd_util",
+  "Afate2023/async/internal/c_buffer",
+  "Afate2023/async/internal/os_string",
+  "Afate2023/async/internal/env_util",
+  "Afate2023/async/external_loop_integration",
 }
 
 import {
-  "moonbitlang/async",
-  "moonbitlang/async/pipe",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/internal/test_util",
-  "moonbitlang/async/io",
+  "Afate2023/async",
+  "Afate2023/async/pipe",
+  "Afate2023/async/fs",
+  "Afate2023/async/internal/test_util",
+  "Afate2023/async/io",
 } for "test"
 
 import {
-  "moonbitlang/async",
-  "moonbitlang/async/internal/test_util",
+  "Afate2023/async",
+  "Afate2023/async/internal/test_util",
 } for "wbtest"
 
 options(

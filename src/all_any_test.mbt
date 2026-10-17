@@ -287,7 +287,7 @@ async test "any empty fails" {
   debug_inspect(
     @test_util.expect_error_async(() => (@async.any([]) : Unit)),
     content=(
-      #|Failure("src/all_any_test.mbt:288:42-288:56@moonbitlang/async FAILED: no tasks provided to any()")
+      #|Failure("src/all_any_test.mbt:288:42-288:56@Afate2023/async FAILED: no tasks provided to any()")
     ),
   )
 }
