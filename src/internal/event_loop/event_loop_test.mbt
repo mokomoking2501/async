@@ -149,3 +149,37 @@ test "cancelling a task in suspend_io" {
   })
   assert_eq(log, ["timed out"])
 }
+
+///|
+test "IoWaiter wakes every waiting task; waiting is not a dead lock" {
+  let waiter = @async.IoWaiter::new()
+  let ready = Ref(false)
+  let poller = @async.add_poller(() => {
+    if ready.val {
+      waiter.wake()
+    }
+    Some(@async.now() + 1)
+  })
+  defer poller.remove()
+  let log = []
+  @async.run(() => {
+    @async.with_task_group(group => {
+      for i in 0..<3 {
+        group.spawn_bg(() => {
+          while !ready.val {
+            waiter.wait()
+          }
+          log.push(i)
+        })
+      }
+      group.spawn_bg(() => {
+        @async.sleep(5)
+        assert_true(waiter.has_waiters())
+        ready.val = true
+      })
+    })
+  })
+  log.sort()
+  assert_eq(log, [0, 1, 2])
+  assert_false(waiter.has_waiters())
+}

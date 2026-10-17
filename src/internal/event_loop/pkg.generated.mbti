@@ -27,6 +27,14 @@ pub fn with_event_loop(async () -> Unit) -> Unit raise
 // Errors
 
 // Types and methods
+pub struct IoWaiter {
+  // private fields
+}
+pub fn IoWaiter::has_waiters(Self) -> Bool
+pub fn IoWaiter::new() -> Self
+pub async fn IoWaiter::wait(Self) -> Unit
+pub fn IoWaiter::wake(Self) -> Unit
+
 pub struct Poller {
   // private fields
 }

@@ -46,3 +46,7 @@ pub using @event_loop {suspend_io}
 ///|
 /// Make the next wait of the event loop return at once.
 pub using @event_loop {notify}
+
+///|
+/// Tasks waiting for an I/O condition, woken by a poller (see `add_poller`).
+pub using @event_loop {type IoWaiter}
