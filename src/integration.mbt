@@ -25,20 +25,6 @@ pub fn run(f : async () -> Unit) -> Unit raise {
 }
 
 ///|
-/// An event source polled by the event loop (network stack, driver), see
-/// `add_poller`.
-pub using @event_loop {type Poller}
-
-///|
-/// Register an event source with the event loops of this task: `poll` runs
-/// on every iteration after the ready tasks, handles what arrived, wakes the
-/// tasks waiting for it and returns when it must run again (`now()`
-/// milliseconds), or `None` when only a notification can give it work.
-/// Other tasks and ISRs notify the loop from C with `async_rt_notify()` /
-/// `async_rt_notify_from_isr()`.
-pub using @event_loop {add_poller}
-
-///|
 /// Suspend the current task until it is woken (typically by a poller), as a
 /// task blocked on I/O, which the dead lock check does not count.
 pub using @event_loop {suspend_io}
@@ -46,7 +32,3 @@ pub using @event_loop {suspend_io}
 ///|
 /// Make the next wait of the event loop return at once.
 pub using @event_loop {notify}
-
-///|
-/// Tasks waiting for an I/O condition, woken by a poller (see `add_poller`).
-pub using @event_loop {type IoWaiter}

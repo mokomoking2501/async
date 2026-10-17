@@ -4,14 +4,13 @@ package "Afate2023/async"
 import {
   "Afate2023/async/aqueue",
   "Afate2023/async/cond_var",
-  "Afate2023/async/internal/event_loop",
   "Afate2023/async/semaphore",
   "Afate2023/async/types",
   "moonbitlang/core/debug",
 }
 
 // Values
-pub fn add_poller(() -> Int64?) -> @event_loop.Poller
+pub fn add_poller(() -> Int64?) -> Poller
 
 pub async fn[X] all(ArrayView[async () -> X], max_concurrent? : Int) -> Array[X]
 
@@ -70,6 +69,14 @@ pub impl Show for TimerCancelled
 pub suberror WaitedTaskAlreadyCancelled derive(@debug.Debug)
 
 // Types and methods
+pub struct IoWaiter {
+  // private fields
+}
+pub fn IoWaiter::has_waiters(Self) -> Bool
+pub fn IoWaiter::new() -> Self
+pub async fn IoWaiter::wait(Self) -> Unit
+pub fn IoWaiter::wake(Self) -> Unit
+
 type Lazy[X]
 #alias(new, deprecated)
 #as_free_fn(lazy_init, deprecated)
@@ -82,6 +89,11 @@ pub fn Mutex::Mutex() -> Self
 pub async fn Mutex::acquire(Self) -> Unit noraise
 pub fn Mutex::release(Self) -> Unit
 pub fn Mutex::try_acquire(Self) -> Bool
+
+pub struct Poller {
+  // private fields
+}
+pub fn Poller::remove(Self) -> Unit
 
 pub(all) enum RetryMethod {
   Immediate
@@ -115,10 +127,6 @@ pub async fn Timer::wait(Self) -> Unit
 
 // Type aliases
 pub using @cond_var {type Cond as CondVar}
-
-pub using @event_loop {type IoWaiter}
-
-pub using @event_loop {type Poller}
 
 pub using @aqueue {type Queue}
 
