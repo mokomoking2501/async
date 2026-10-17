@@ -13,89 +13,99 @@
 // limitations under the License.
 
 ///|
-async test "return_immediately basic" {
-  @async.with_task_group(root => {
-    root.spawn_bg() <| () => {
-      @async.sleep(200)
-      root.return_immediately(())
-    }
-    root.spawn_bg() <| () => { @async.sleep(300) }
-  })
-}
-
-///|
-async test "return_immediately nested" {
-  @async.with_task_group(root => {
-    root.spawn_bg() <| () => { @async.sleep(300) }
-    @async.with_task_group() <| fn(group) {
-      group.spawn_bg() <| () => {
-        @async.sleep(200)
-        root.return_immediately(())
-      }
-      group.spawn_bg() <| () => { @async.sleep(300) }
-    }
-  })
-}
-
-///|
-async test "return_immediately error on cancel" {
-  let log = StringBuilder()
-  let err = @test_util.expect_error_async <| () => {
+test "return_immediately basic" {
+  @async.run(() => {
     @async.with_task_group(root => {
       root.spawn_bg() <| () => {
         @async.sleep(200)
         root.return_immediately(())
       }
-      root.spawn_bg() <| () => {
-        match @async.handle_cancellation(() => @async.sleep(300)) {
-          None => {
-            log <+ "task cancelled, causing other error\n"
-            raise Err
-          }
-          Some(_) => log <+ "task finished\n"
+      root.spawn_bg() <| () => { @async.sleep(300) }
+    })
+  })
+}
+
+///|
+test "return_immediately nested" {
+  @async.run(() => {
+    @async.with_task_group(root => {
+      root.spawn_bg() <| () => { @async.sleep(300) }
+      @async.with_task_group() <| fn(group) {
+        group.spawn_bg() <| () => {
+          @async.sleep(200)
+          root.return_immediately(())
         }
+        group.spawn_bg() <| () => { @async.sleep(300) }
       }
     })
-  }
-  log.write_string(@debug.to_string(err))
-  inspect(
-    log.to_string(),
-    content=(
-      #|task cancelled, causing other error
-      #|Err
-    ),
-  )
+  })
 }
 
 ///|
-async test "return_immediately recursive cancel" {
-  let log = []
-  @async.with_task_group() <| group => {
-    group.spawn_bg() <| () => {
-      @async.sleep(100)
-      log.push("100ms tick")
+test "return_immediately error on cancel" {
+  @async.run(() => {
+    let log = StringBuilder()
+    let err = @test_util.expect_error_async <| () => {
+      @async.with_task_group(root => {
+        root.spawn_bg() <| () => {
+          @async.sleep(200)
+          root.return_immediately(())
+        }
+        root.spawn_bg() <| () => {
+          match @async.handle_cancellation(() => @async.sleep(300)) {
+            None => {
+              log <+ "task cancelled, causing other error\n"
+              raise Err
+            }
+            Some(_) => log <+ "task finished\n"
+          }
+        }
+      })
     }
-    @async.with_task_group <| group => {
-      defer @async.sleep(200)
-      group.return_immediately(())
-    }
-    log.push("inner group finished")
-  }
-  json_inspect(log, content=["inner group finished", "100ms tick"])
+    log.write_string(@debug.to_string(err))
+    inspect(
+      log.to_string(),
+      content=(
+        #|task cancelled, causing other error
+        #|Err
+      ),
+    )
+  })
 }
 
 ///|
-async test "return_immediately called outside" {
-  let log = []
-  @async.with_task_group() <| outer => {
-    outer.spawn_bg() <| () => {
-      @async.sleep(100)
-      log.push("100ms tick")
+test "return_immediately recursive cancel" {
+  @async.run(() => {
+    let log = []
+    @async.with_task_group() <| group => {
+      group.spawn_bg() <| () => {
+        @async.sleep(100)
+        log.push("100ms tick")
+      }
+      @async.with_task_group <| group => {
+        defer @async.sleep(200)
+        group.return_immediately(())
+      }
+      log.push("inner group finished")
     }
-    @async.with_task_group(inner => {
-      outer.spawn_bg(() => inner.return_immediately(()))
-    })
-    log.push("inner group finished")
-  }
-  json_inspect(log, content=["inner group finished", "100ms tick"])
+    json_inspect(log, content=["inner group finished", "100ms tick"])
+  })
+}
+
+///|
+test "return_immediately called outside" {
+  @async.run(() => {
+    let log = []
+    @async.with_task_group() <| outer => {
+      outer.spawn_bg() <| () => {
+        @async.sleep(100)
+        log.push("100ms tick")
+      }
+      @async.with_task_group(inner => {
+        outer.spawn_bg(() => inner.return_immediately(()))
+      })
+      log.push("inner group finished")
+    }
+    json_inspect(log, content=["inner group finished", "100ms tick"])
+  })
 }

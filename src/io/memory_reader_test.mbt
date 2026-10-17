@@ -13,68 +13,74 @@
 // limitations under the License.
 
 ///|
-async test "MemoryReader basic" {
-  let log = []
-  let r = @io.MemoryReader() <| w => {
-    for data in ["abcd", "1234", "xyzw"] {
-      log.push("writing \{data}")
-      w.write(data)
-      @async.sleep(150)
-    }
-  }
-  defer r.close()
-  while r.read_some() is Some(data) {
-    log.push("received \{@utf8.decode(data)}")
-  }
-  json_inspect(log, content=[
-    "writing abcd", "received abcd", "writing 1234", "received 1234", "writing xyzw",
-    "received xyzw",
-  ])
-}
-
-///|
-async test "MemoryReader cancel" {
-  let log = []
-  let r = @io.MemoryReader() <| w => {
-    for i = 0; ; i = i + 1 {
-      match @async.handle_cancellation(() => w.write("#\{i}")) {
-        None => {
-          log.push("`write` cancelled")
-          break
-        }
-        Some(_) => log.push("written #\{i} successfully")
+test "MemoryReader basic" {
+  @async.run(() => {
+    let log = []
+    let r = @io.MemoryReader() <| w => {
+      for data in ["abcd", "1234", "xyzw"] {
+        log.push("writing \{data}")
+        w.write(data)
+        @async.sleep(150)
       }
     }
-  }
-  for _ in 0..<3 {
-    guard r.read_some() is Some(data) else { break }
-    @async.sleep(50)
-    log.push("received \{@utf8.decode(data)}")
-  }
-  r.close()
-  @async.sleep(50)
-  json_inspect(log, content=[
-    "written #0 successfully", "received #0", "written #1 successfully", "received #1",
-    "written #2 successfully", "received #2", "`write` cancelled",
-  ])
+    defer r.close()
+    while r.read_some() is Some(data) {
+      log.push("received \{@utf8.decode(data)}")
+    }
+    json_inspect(log, content=[
+      "writing abcd", "received abcd", "writing 1234", "received 1234", "writing xyzw",
+      "received xyzw",
+    ])
+  })
 }
 
 ///|
-async test "MemoryReader failure" {
-  let r = @io.MemoryReader() <| _ => {
-    @async.sleep(150)
-    raise Failure::Failure("failure")
-  }
-  defer r.close()
-  try r.read_all().text() catch {
-    err =>
-      inspect(
-        err,
-        content=(
-          #|Failure(failure)
-        ),
-      )
-  } noraise {
-    _ => fail("expected failure, but program does not raise any error")
-  }
+test "MemoryReader cancel" {
+  @async.run(() => {
+    let log = []
+    let r = @io.MemoryReader() <| w => {
+      for i = 0; ; i = i + 1 {
+        match @async.handle_cancellation(() => w.write("#\{i}")) {
+          None => {
+            log.push("`write` cancelled")
+            break
+          }
+          Some(_) => log.push("written #\{i} successfully")
+        }
+      }
+    }
+    for _ in 0..<3 {
+      guard r.read_some() is Some(data) else { break }
+      @async.sleep(50)
+      log.push("received \{@utf8.decode(data)}")
+    }
+    r.close()
+    @async.sleep(50)
+    json_inspect(log, content=[
+      "written #0 successfully", "received #0", "written #1 successfully", "received #1",
+      "written #2 successfully", "received #2", "`write` cancelled",
+    ])
+  })
+}
+
+///|
+test "MemoryReader failure" {
+  @async.run(() => {
+    let r = @io.MemoryReader() <| _ => {
+      @async.sleep(150)
+      raise Failure::Failure("failure")
+    }
+    defer r.close()
+    try r.read_all().text() catch {
+      err =>
+        inspect(
+          err,
+          content=(
+            #|Failure(failure)
+          ),
+        )
+    } noraise {
+      _ => fail("expected failure, but program does not raise any error")
+    }
+  })
 }

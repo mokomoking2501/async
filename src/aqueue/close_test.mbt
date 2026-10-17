@@ -13,147 +13,165 @@
 // limitations under the License.
 
 ///|
-async test "put after closed" {
-  let q = @async.Queue(kind=Unbounded)
-  q.close()
-  debug_inspect(
-    @test_util.expect_error_async(() => q.put(42)),
-    content="QueueAlreadyClosed",
-  )
-  debug_inspect(
-    @test_util.expect_error_async(() => q.try_put(42)),
-    content="QueueAlreadyClosed",
-  )
-}
-
-///|
-async test "get after closed" {
-  let q = @async.Queue(kind=Unbounded)
-  q.put(42)
-  q.close()
-  debug_inspect(q.get(), content="42")
-  debug_inspect(
-    @test_util.expect_error_async(() => q.get()),
-    content="QueueAlreadyClosed",
-  )
-}
-
-///|
-async test "try_get after closed" {
-  let q = @async.Queue(kind=Unbounded)
-  q.put(42)
-  q.close()
-  debug_inspect(q.try_get(), content="Some(42)")
-  debug_inspect(
-    @test_util.expect_error_async(() => q.try_get()),
-    content="QueueAlreadyClosed",
-  )
-}
-
-///|
-async test "get after hard close" {
-  let q = @async.Queue(kind=Unbounded)
-  q.put(42)
-  q.close(clear=true)
-  debug_inspect(
-    @test_util.expect_error_async(() => q.get()),
-    content="QueueAlreadyClosed",
-  )
-}
-
-///|
-async test "try_get after hard close" {
-  let q = @async.Queue(kind=Unbounded)
-  q.put(42)
-  q.close(clear=true)
-  debug_inspect(
-    @test_util.expect_error_async(() => q.try_get()),
-    content="QueueAlreadyClosed",
-  )
-}
-
-///|
-async test "close with blocking put" {
-  let q = @async.Queue(kind=Blocking(1))
-  q.put(1)
-  @async.with_task_group() <| group => {
-    let start = @async.now()
-    group.spawn_bg() <| () => {
-      @async.sleep(300)
-      q.close()
-    }
+test "put after closed" {
+  @async.run(() => {
+    let q = @async.Queue(kind=Unbounded)
+    q.close()
     debug_inspect(
-      @test_util.expect_error_async(() => q.put(2)),
+      @test_util.expect_error_async(() => q.put(42)),
       content="QueueAlreadyClosed",
     )
-    let now = @async.now()
-    let duration = (now + 50 - start) / 300
-    inspect(duration, content="1")
-  }
-}
-
-///|
-async test "close zero buffered with blocking put" {
-  let q = @async.Queue(kind=Blocking(0))
-  @async.with_task_group() <| group => {
-    let start = @async.now()
-    group.spawn_bg() <| () => {
-      @async.sleep(300)
-      q.close()
-    }
     debug_inspect(
-      @test_util.expect_error_async(() => q.put(2)),
+      @test_util.expect_error_async(() => q.try_put(42)),
       content="QueueAlreadyClosed",
     )
-    let now = @async.now()
-    let duration = (now + 50 - start) / 300
-    inspect(duration, content="1")
-  }
+  })
 }
 
 ///|
-async test "close with blocking get" {
-  let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
-  @async.with_task_group() <| group => {
-    let start = @async.now()
-    group.spawn_bg() <| () => {
-      @async.sleep(300)
-      q.close()
-    }
+test "get after closed" {
+  @async.run(() => {
+    let q = @async.Queue(kind=Unbounded)
+    q.put(42)
+    q.close()
+    debug_inspect(q.get(), content="42")
     debug_inspect(
       @test_util.expect_error_async(() => q.get()),
       content="QueueAlreadyClosed",
     )
-    let now = @async.now()
-    let duration = (now + 50 - start) / 300
-    inspect(duration, content="1")
-  }
+  })
 }
 
 ///|
-async test "close with completed get" {
-  let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
-  @async.with_task_group() <| group => {
-    group.spawn_bg() <| () => {
+test "try_get after closed" {
+  @async.run(() => {
+    let q = @async.Queue(kind=Unbounded)
+    q.put(42)
+    q.close()
+    debug_inspect(q.try_get(), content="Some(42)")
+    debug_inspect(
+      @test_util.expect_error_async(() => q.try_get()),
+      content="QueueAlreadyClosed",
+    )
+  })
+}
+
+///|
+test "get after hard close" {
+  @async.run(() => {
+    let q = @async.Queue(kind=Unbounded)
+    q.put(42)
+    q.close(clear=true)
+    debug_inspect(
+      @test_util.expect_error_async(() => q.get()),
+      content="QueueAlreadyClosed",
+    )
+  })
+}
+
+///|
+test "try_get after hard close" {
+  @async.run(() => {
+    let q = @async.Queue(kind=Unbounded)
+    q.put(42)
+    q.close(clear=true)
+    debug_inspect(
+      @test_util.expect_error_async(() => q.try_get()),
+      content="QueueAlreadyClosed",
+    )
+  })
+}
+
+///|
+test "close with blocking put" {
+  @async.run(() => {
+    let q = @async.Queue(kind=Blocking(1))
+    q.put(1)
+    @async.with_task_group() <| group => {
+      let start = @async.now()
+      group.spawn_bg() <| () => {
+        @async.sleep(300)
+        q.close()
+      }
       debug_inspect(
-        q.get(),
+        @test_util.expect_error_async(() => q.put(2)),
+        content="QueueAlreadyClosed",
+      )
+      let now = @async.now()
+      let duration = (now + 50 - start) / 300
+      inspect(duration, content="1")
+    }
+  })
+}
+
+///|
+test "close zero buffered with blocking put" {
+  @async.run(() => {
+    let q = @async.Queue(kind=Blocking(0))
+    @async.with_task_group() <| group => {
+      let start = @async.now()
+      group.spawn_bg() <| () => {
+        @async.sleep(300)
+        q.close()
+      }
+      debug_inspect(
+        @test_util.expect_error_async(() => q.put(2)),
+        content="QueueAlreadyClosed",
+      )
+      let now = @async.now()
+      let duration = (now + 50 - start) / 300
+      inspect(duration, content="1")
+    }
+  })
+}
+
+///|
+test "close with blocking get" {
+  @async.run(() => {
+    let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
+    @async.with_task_group() <| group => {
+      let start = @async.now()
+      group.spawn_bg() <| () => {
+        @async.sleep(300)
+        q.close()
+      }
+      debug_inspect(
+        @test_util.expect_error_async(() => q.get()),
+        content="QueueAlreadyClosed",
+      )
+      let now = @async.now()
+      let duration = (now + 50 - start) / 300
+      inspect(duration, content="1")
+    }
+  })
+}
+
+///|
+test "close with completed get" {
+  @async.run(() => {
+    let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
+    @async.with_task_group() <| group => {
+      group.spawn_bg() <| () => {
+        debug_inspect(
+          q.get(),
+          content=(
+            #|42
+          ),
+        )
+      }
+      // let the `get` fire first
+      @async.pause()
+      q.put(42)
+      // here the value we just put is already delivered to `get`
+      q.close()
+      // one of `get` above and `try_get` here should suceed,
+      // the value should not get swallowed.
+      debug_inspect(
+        @test_util.expect_error_async(() => q.try_get()),
         content=(
-          #|42
+          #|QueueAlreadyClosed
         ),
       )
     }
-    // let the `get` fire first
-    @async.pause()
-    q.put(42)
-    // here the value we just put is already delivered to `get`
-    q.close()
-    // one of `get` above and `try_get` here should suceed,
-    // the value should not get swallowed.
-    debug_inspect(
-      @test_util.expect_error_async(() => q.try_get()),
-      content=(
-        #|QueueAlreadyClosed
-      ),
-    )
-  }
+  })
 }

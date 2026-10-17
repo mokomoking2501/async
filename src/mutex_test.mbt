@@ -13,94 +13,102 @@
 // limitations under the License.
 
 ///|
-async test "mutex basic" {
-  let log = []
-  @async.with_task_group() <| group => {
-    let mutex = @async.Mutex()
-    for i in 0..<3 {
+test "mutex basic" {
+  @async.run(() => {
+    let log = []
+    @async.with_task_group() <| group => {
+      let mutex = @async.Mutex()
+      for i in 0..<3 {
+        group.spawn_bg() <| () => {
+          mutex.acquire()
+          log.push("task \{i} acquired mutex")
+          @async.sleep(300)
+          mutex.release()
+        }
+      }
+      @async.sleep(150)
+      for _ in 0..<3 {
+        log.push("tick")
+        @async.sleep(300)
+      }
+    }
+    json_inspect(log, content=[
+      "task 0 acquired mutex", "tick", "task 1 acquired mutex", "tick", "task 2 acquired mutex",
+      "tick",
+    ])
+  })
+}
+
+///|
+test "mutex cancellation" {
+  @async.run(() => {
+    @async.with_task_group() <| group => {
+      let mutex = @async.Mutex()
       group.spawn_bg() <| () => {
         mutex.acquire()
-        log.push("task \{i} acquired mutex")
-        @async.sleep(300)
+        @async.sleep(500)
         mutex.release()
       }
-    }
-    @async.sleep(150)
-    for _ in 0..<3 {
-      log.push("tick")
-      @async.sleep(300)
-    }
-  }
-  json_inspect(log, content=[
-    "task 0 acquired mutex", "tick", "task 1 acquired mutex", "tick", "task 2 acquired mutex",
-    "tick",
-  ])
-}
-
-///|
-async test "mutex cancellation" {
-  @async.with_task_group() <| group => {
-    let mutex = @async.Mutex()
-    group.spawn_bg() <| () => {
-      mutex.acquire()
+      debug_inspect(
+        @test_util.expect_error_async <| () => {
+          @async.with_timeout(250, () => mutex.acquire())
+        },
+        content="TimeoutError",
+      )
       @async.sleep(500)
-      mutex.release()
+      inspect(mutex.try_acquire(), content="true")
     }
-    debug_inspect(
-      @test_util.expect_error_async <| () => {
-        @async.with_timeout(250, () => mutex.acquire())
-      },
-      content="TimeoutError",
-    )
-    @async.sleep(500)
-    inspect(mutex.try_acquire(), content="true")
-  }
+  })
 }
 
 ///|
-async test "mutex cancellation no_swallow" {
-  let log = []
-  @async.with_task_group() <| group => {
-    let mutex = @async.Mutex()
-    mutex.acquire()
-    let acquire_taskire_task = group.spawn(() => {
+test "mutex cancellation no_swallow" {
+  @async.run(() => {
+    let log = []
+    @async.with_task_group() <| group => {
+      let mutex = @async.Mutex()
       mutex.acquire()
-      log.push("acquire() succeed")
-    })
-    @async.sleep(100)
-    mutex.release()
-    acquire_taskire_task.cancel()
-    @async.sleep(100)
-    inspect(mutex.try_acquire(), content="false")
-  }
-  json_inspect(log, content=["acquire() succeed"])
+      let acquire_taskire_task = group.spawn(() => {
+        mutex.acquire()
+        log.push("acquire() succeed")
+      })
+      @async.sleep(100)
+      mutex.release()
+      acquire_taskire_task.cancel()
+      @async.sleep(100)
+      inspect(mutex.try_acquire(), content="false")
+    }
+    json_inspect(log, content=["acquire() succeed"])
+  })
 }
 
 ///|
-async test "mutex fairness" {
-  let log = []
-  @async.with_task_group() <| group => {
-    let mutex = @async.Mutex()
-    group.spawn_bg() <| () => {
-      for _ in 0..<3 {
-        mutex.acquire()
-        log.push("task 1 acquired mutex")
-        @async.sleep(200)
-        mutex.release()
+test "mutex fairness" {
+  @async.run(() => {
+    let log = []
+    @async.with_task_group() <| group => {
+      let mutex = @async.Mutex()
+      group.spawn_bg() <| () => {
+        for _ in 0..<3 {
+          mutex.acquire()
+          log.push("task 1 acquired mutex")
+          @async.sleep(200)
+          mutex.release()
+        }
+      }
+      group.spawn_bg() <| () => {
+        @async.sleep(100)
+        for _ in 0..<3 {
+          mutex.acquire()
+          log.push("task 2 acquired mutex")
+          @async.sleep(200)
+          mutex.release()
+        }
       }
     }
-    group.spawn_bg() <| () => {
-      @async.sleep(100)
-      for _ in 0..<3 {
-        mutex.acquire()
-        log.push("task 2 acquired mutex")
-        @async.sleep(200)
-        mutex.release()
-      }
-    }
-  }
-  json_inspect(log, content=[
-    "task 1 acquired mutex", "task 2 acquired mutex", "task 1 acquired mutex", "task 2 acquired mutex",
-    "task 1 acquired mutex", "task 2 acquired mutex",
-  ])
+    json_inspect(log, content=[
+      "task 1 acquired mutex", "task 2 acquired mutex", "task 1 acquired mutex", "task 2 acquired mutex",
+      "task 1 acquired mutex", "task 2 acquired mutex",
+    ])
+  })
 }

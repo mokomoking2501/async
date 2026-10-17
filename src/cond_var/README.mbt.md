@@ -44,23 +44,25 @@ of them with a single call.
 
 ```moonbit check
 ///|
-async test "broadcast wakes every parked waiter" {
-  let cond = @cond_var.Cond()
-  let log = []
-  @async.with_task_group <| group => {
-    for i in 0..<3 {
-      group.spawn_bg() <| () => {
-        cond.wait()
-        log.push("waiter \{i}: unblocked")
+test "broadcast wakes every parked waiter" {
+  @async.run(() => {
+    let cond = @cond_var.Cond()
+    let log = []
+    @async.with_task_group <| group => {
+      for i in 0..<3 {
+        group.spawn_bg() <| () => {
+          cond.wait()
+          log.push("waiter \{i}: unblocked")
+        }
       }
+      @async.sleep(50) // ensure all three are parked
+      log.push("broadcast()")
+      cond.broadcast()
     }
-    @async.sleep(50) // ensure all three are parked
-    log.push("broadcast()")
-    cond.broadcast()
-  }
-  json_inspect(log, content=[
-    "broadcast()", "waiter 0: unblocked", "waiter 1: unblocked", "waiter 2: unblocked",
-  ])
+    json_inspect(log, content=[
+      "broadcast()", "waiter 0: unblocked", "waiter 1: unblocked", "waiter 2: unblocked",
+    ])
+  })
 }
 ```
 
@@ -79,14 +81,16 @@ the hazard by capping the late wait with `with_timeout`:
 
 ```moonbit check
 ///|
-async test "signal before wait is lost" {
-  let cond = @cond_var.Cond()
-  // Signal first, with no waiters — this signal is dropped.
-  cond.signal()
-  // Now park; the signal we issued above will not save us.
-  @test_util.assert_raise_async <| () => {
-    @async.with_timeout(100, () => cond.wait())
-  }
+test "signal before wait is lost" {
+  @async.run(() => {
+    let cond = @cond_var.Cond()
+    // Signal first, with no waiters — this signal is dropped.
+    cond.signal()
+    // Now park; the signal we issued above will not save us.
+    @test_util.assert_raise_async <| () => {
+      @async.with_timeout(100, () => cond.wait())
+    }
+  })
 }
 ```
 
@@ -101,28 +105,30 @@ wakes them in **FIFO** order — the order they called `wait()`.
 
 ```moonbit check
 ///|
-async test "signal wakes waiters FIFO" {
-  let cond = @cond_var.Cond()
-  let log = []
-  @async.with_task_group <| group => {
-    // Task A parks at ~0 ms.
-    group.spawn_bg() <| () => {
-      cond.wait()
-      log.push("A")
-    }
-    // Task B parks at ~50 ms.
-    group.spawn_bg() <| () => {
+test "signal wakes waiters FIFO" {
+  @async.run(() => {
+    let cond = @cond_var.Cond()
+    let log = []
+    @async.with_task_group <| group => {
+      // Task A parks at ~0 ms.
+      group.spawn_bg() <| () => {
+        cond.wait()
+        log.push("A")
+      }
+      // Task B parks at ~50 ms.
+      group.spawn_bg() <| () => {
+        @async.sleep(50)
+        cond.wait()
+        log.push("B")
+      }
+      // Two signals, 50 ms apart.
+      @async.sleep(100)
+      cond.signal()
       @async.sleep(50)
-      cond.wait()
-      log.push("B")
+      cond.signal()
     }
-    // Two signals, 50 ms apart.
-    @async.sleep(100)
-    cond.signal()
-    @async.sleep(50)
-    cond.signal()
-  }
-  json_inspect(log, content=["A", "B"])
+    json_inspect(log, content=["A", "B"])
+  })
 }
 ```
 

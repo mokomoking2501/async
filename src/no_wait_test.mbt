@@ -13,47 +13,51 @@
 // limitations under the License.
 
 ///|
-async test "no_wait cancelled" {
-  let buf = StringBuilder()
-  @async.with_task_group() <| root => {
-    root.spawn_bg(no_wait=true) <| () => {
-      match @async.handle_cancellation(() => @async.sleep(1000)) {
-        None => buf.write_string("`no_wait` task cancelled\n")
-        Some(_) => buf <+ "`no_wait` task finished successfully\n"
+test "no_wait cancelled" {
+  @async.run(() => {
+    let buf = StringBuilder()
+    @async.with_task_group() <| root => {
+      root.spawn_bg(no_wait=true) <| () => {
+        match @async.handle_cancellation(() => @async.sleep(1000)) {
+          None => buf.write_string("`no_wait` task cancelled\n")
+          Some(_) => buf <+ "`no_wait` task finished successfully\n"
+        }
       }
+      @async.sleep(100)
+      buf <+ "main task terminate\n"
     }
-    @async.sleep(100)
-    buf <+ "main task terminate\n"
-  }
-  inspect(
-    buf.to_string(),
-    content=(
-      #|main task terminate
-      #|`no_wait` task cancelled
-      #|
-    ),
-  )
+    inspect(
+      buf.to_string(),
+      content=(
+        #|main task terminate
+        #|`no_wait` task cancelled
+        #|
+      ),
+    )
+  })
 }
 
 ///|
-async test "no_wait normal exit" {
-  let buf = StringBuilder()
-  @async.with_task_group() <| root => {
-    root.spawn_bg(no_wait=true) <| () => {
-      match @async.handle_cancellation(() => @async.sleep(100)) {
-        None => buf.write_string("`no_wait` task cancelled\n")
-        Some(_) => buf <+ "`no_wait` task finished successfully\n"
+test "no_wait normal exit" {
+  @async.run(() => {
+    let buf = StringBuilder()
+    @async.with_task_group() <| root => {
+      root.spawn_bg(no_wait=true) <| () => {
+        match @async.handle_cancellation(() => @async.sleep(100)) {
+          None => buf.write_string("`no_wait` task cancelled\n")
+          Some(_) => buf <+ "`no_wait` task finished successfully\n"
+        }
       }
+      @async.sleep(200)
+      buf <+ "main task terminate\n"
     }
-    @async.sleep(200)
-    buf <+ "main task terminate\n"
-  }
-  inspect(
-    buf.to_string(),
-    content=(
-      #|`no_wait` task finished successfully
-      #|main task terminate
-      #|
-    ),
-  )
+    inspect(
+      buf.to_string(),
+      content=(
+        #|`no_wait` task finished successfully
+        #|main task terminate
+        #|
+      ),
+    )
+  })
 }

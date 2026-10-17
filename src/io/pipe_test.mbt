@@ -13,10 +13,95 @@
 // limitations under the License.
 
 ///|
-async test "PipeRead blocked cancellation safety" {
-  let (r, w) = @io.pipe()
-  @async.with_task_group <| group => {
-    let reader = group.spawn() <| () => {
+test "PipeRead blocked cancellation safety" {
+  @async.run(() => {
+    let (r, w) = @io.pipe()
+    @async.with_task_group <| group => {
+      let reader = group.spawn() <| () => {
+        defer r.close()
+        debug_inspect(
+          r.read_some(),
+          content=(
+            #|Some(<Bytes: [0x61, 0x62, 0x63, 0x64]>)
+          ),
+        )
+      }
+      defer w.close()
+      @async.pause()
+      reader.cancel()
+      inspect(w.write_once(b"abcd", offset=0, len=4), content="4")
+      // `reader` should succeed here
+      reader.wait()
+    }
+  })
+}
+
+///|
+test "PipeWrite blocked cancellation safety" {
+  @async.run(() => {
+    let (r, w) = @io.pipe()
+    @async.with_task_group <| group => {
+      let writer = group.spawn() <| () => {
+        defer w.close()
+        inspect(
+          w.write_once(b"abcd", offset=0, len=4),
+          content=(
+            #|4
+          ),
+        )
+      }
+      defer r.close()
+      @async.pause()
+      writer.cancel()
+      debug_inspect(
+        r.read_some(),
+        content=(
+          #|Some(<Bytes: [0x61, 0x62, 0x63, 0x64]>)
+        ),
+      )
+      // `reader` should succeed here
+      writer.wait()
+    }
+  })
+}
+
+///|
+test "PipeRead immediate cancellation safety" {
+  @async.run(() => {
+    let (r, w) = @io.pipe()
+    @async.with_task_group <| group => {
+      let reader = group.spawn() <| () => {
+        defer r.close()
+        debug_inspect(
+          r.read_some(),
+          content=(
+            #|Some(<Bytes: [0x61, 0x62, 0x63, 0x64]>)
+          ),
+        )
+      }
+      defer w.close()
+      inspect(w.write_once(b"abcd", offset=0, len=4), content="4")
+      reader.cancel()
+      // `reader` should succeed here
+      reader.wait()
+    }
+  })
+}
+
+///|
+test "PipeWrite immediate cancellation safety" {
+  @async.run(() => {
+    let (r, w) = @io.pipe()
+    @async.with_task_group <| group => {
+      let writer = group.spawn() <| () => {
+        defer w.close()
+        inspect(
+          w.write_once(b"abcd", offset=0, len=4),
+          content=(
+            #|4
+          ),
+        )
+      }
       defer r.close()
       debug_inspect(
         r.read_some(),
@@ -24,86 +109,9 @@ async test "PipeRead blocked cancellation safety" {
           #|Some(<Bytes: [0x61, 0x62, 0x63, 0x64]>)
         ),
       )
+      writer.cancel()
+      // `reader` should succeed here
+      writer.wait()
     }
-    defer w.close()
-    @async.pause()
-    reader.cancel()
-    inspect(w.write_once(b"abcd", offset=0, len=4), content="4")
-    // `reader` should succeed here
-    reader.wait()
-  }
-}
-
-///|
-async test "PipeWrite blocked cancellation safety" {
-  let (r, w) = @io.pipe()
-  @async.with_task_group <| group => {
-    let writer = group.spawn() <| () => {
-      defer w.close()
-      inspect(
-        w.write_once(b"abcd", offset=0, len=4),
-        content=(
-          #|4
-        ),
-      )
-    }
-    defer r.close()
-    @async.pause()
-    writer.cancel()
-    debug_inspect(
-      r.read_some(),
-      content=(
-        #|Some(<Bytes: [0x61, 0x62, 0x63, 0x64]>)
-      ),
-    )
-    // `reader` should succeed here
-    writer.wait()
-  }
-}
-
-///|
-async test "PipeRead immediate cancellation safety" {
-  let (r, w) = @io.pipe()
-  @async.with_task_group <| group => {
-    let reader = group.spawn() <| () => {
-      defer r.close()
-      debug_inspect(
-        r.read_some(),
-        content=(
-          #|Some(<Bytes: [0x61, 0x62, 0x63, 0x64]>)
-        ),
-      )
-    }
-    defer w.close()
-    inspect(w.write_once(b"abcd", offset=0, len=4), content="4")
-    reader.cancel()
-    // `reader` should succeed here
-    reader.wait()
-  }
-}
-
-///|
-async test "PipeWrite immediate cancellation safety" {
-  let (r, w) = @io.pipe()
-  @async.with_task_group <| group => {
-    let writer = group.spawn() <| () => {
-      defer w.close()
-      inspect(
-        w.write_once(b"abcd", offset=0, len=4),
-        content=(
-          #|4
-        ),
-      )
-    }
-    defer r.close()
-    debug_inspect(
-      r.read_some(),
-      content=(
-        #|Some(<Bytes: [0x61, 0x62, 0x63, 0x64]>)
-      ),
-    )
-    writer.cancel()
-    // `reader` should succeed here
-    writer.wait()
-  }
+  })
 }

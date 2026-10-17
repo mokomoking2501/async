@@ -13,81 +13,93 @@
 // limitations under the License.
 
 ///|
-async test "discard oldest basic" {
-  let q = @async.Queue(kind=DiscardOldest(2))
-  for i in 1..<=3 {
-    q.put(i)
-  }
-  let result = []
-  while q.try_get() is Some(x) {
-    result.push(x)
-  }
-  json_inspect(result, content=[2, 3])
+test "discard oldest basic" {
+  @async.run(() => {
+    let q = @async.Queue(kind=DiscardOldest(2))
+    for i in 1..<=3 {
+      q.put(i)
+    }
+    let result = []
+    while q.try_get() is Some(x) {
+      result.push(x)
+    }
+    json_inspect(result, content=[2, 3])
+  })
 }
 
 ///|
-async test "discard oldest try_put" {
-  let q = @async.Queue(kind=DiscardOldest(2))
-  inspect(q.try_put(1), content="true")
-  inspect(q.try_put(2), content="true")
-  inspect(q.try_put(3), content="false")
-  // the last put should not have any effect
-  let result = []
-  while q.try_get() is Some(x) {
-    result.push(x)
-  }
-  json_inspect(result, content=[1, 2])
+test "discard oldest try_put" {
+  @async.run(() => {
+    let q = @async.Queue(kind=DiscardOldest(2))
+    inspect(q.try_put(1), content="true")
+    inspect(q.try_put(2), content="true")
+    inspect(q.try_put(3), content="false")
+    // the last put should not have any effect
+    let result = []
+    while q.try_get() is Some(x) {
+      result.push(x)
+    }
+    json_inspect(result, content=[1, 2])
+  })
 }
 
 ///|
-async test "discard latest basic" {
-  let q = @async.Queue(kind=DiscardLatest(2))
-  for i in 1..<=3 {
-    q.put(i)
-  }
-  let result = []
-  while q.try_get() is Some(x) {
-    result.push(x)
-  }
-  json_inspect(result, content=[1, 2])
+test "discard latest basic" {
+  @async.run(() => {
+    let q = @async.Queue(kind=DiscardLatest(2))
+    for i in 1..<=3 {
+      q.put(i)
+    }
+    let result = []
+    while q.try_get() is Some(x) {
+      result.push(x)
+    }
+    json_inspect(result, content=[1, 2])
+  })
 }
 
 ///|
-async test "discard latest try_put" {
-  let q = @async.Queue(kind=DiscardLatest(2))
-  inspect(q.try_put(1), content="true")
-  inspect(q.try_put(2), content="true")
-  inspect(q.try_put(3), content="false")
-  // the last put should not have any effect
-  let result = []
-  while q.try_get() is Some(x) {
-    result.push(x)
-  }
-  json_inspect(result, content=[1, 2])
+test "discard latest try_put" {
+  @async.run(() => {
+    let q = @async.Queue(kind=DiscardLatest(2))
+    inspect(q.try_put(1), content="true")
+    inspect(q.try_put(2), content="true")
+    inspect(q.try_put(3), content="false")
+    // the last put should not have any effect
+    let result = []
+    while q.try_get() is Some(x) {
+      result.push(x)
+    }
+    json_inspect(result, content=[1, 2])
+  })
 }
 
 ///|
-async test "discard oldest zero buffered" {
-  let q = @async.Queue(kind=DiscardOldest(0))
-  // all `put` should have no effect
-  inspect(q.try_put(1), content="false")
-  inspect(q.try_put(2), content="false")
-  let result = []
-  while q.try_get() is Some(x) {
-    result.push(x)
-  }
-  json_inspect(result, content=[])
+test "discard oldest zero buffered" {
+  @async.run(() => {
+    let q = @async.Queue(kind=DiscardOldest(0))
+    // all `put` should have no effect
+    inspect(q.try_put(1), content="false")
+    inspect(q.try_put(2), content="false")
+    let result = []
+    while q.try_get() is Some(x) {
+      result.push(x)
+    }
+    json_inspect(result, content=[])
+  })
 }
 
 ///|
-async test "discard latest zero buffered" {
-  let q = @async.Queue(kind=DiscardLatest(0))
-  // all `put` should have no effect
-  inspect(q.try_put(1), content="false")
-  inspect(q.try_put(2), content="false")
-  let result = []
-  while q.try_get() is Some(x) {
-    result.push(x)
-  }
-  json_inspect(result, content=[])
+test "discard latest zero buffered" {
+  @async.run(() => {
+    let q = @async.Queue(kind=DiscardLatest(0))
+    // all `put` should have no effect
+    inspect(q.try_put(1), content="false")
+    inspect(q.try_put(2), content="false")
+    let result = []
+    while q.try_get() is Some(x) {
+      result.push(x)
+    }
+    json_inspect(result, content=[])
+  })
 }

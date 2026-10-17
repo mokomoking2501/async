@@ -13,85 +13,91 @@
 // limitations under the License.
 
 ///|
-async test "wait basic" {
-  let buf = StringBuilder()
-  @async.with_task_group(root => {
-    root.spawn_bg() <| () => {
-      @async.sleep(200)
-      buf <+ "200ms tick\n"
-      @async.sleep(200)
-      buf <+ "400ms tick\n"
-    }
-    let task = root.spawn(no_wait=true, () => {
-      @async.sleep(300)
-      buf <+ "task finished\n"
-    })
-    task.wait()
-    buf <+ "main task exit\n"
-  })
-  inspect(
-    buf.to_string(),
-    content=(
-      #|200ms tick
-      #|task finished
-      #|main task exit
-      #|400ms tick
-      #|
-    ),
-  )
-}
-
-///|
-async test "wait cancelled" {
-  let buf = StringBuilder()
-  @async.with_task_group(root => {
-    let task = root.spawn(() => {
-      @async.sleep(1000)
-      buf <+ "task finished\n"
-    })
-    root.spawn_bg() <| () => {
-      match @async.handle_cancellation(() => task.wait()) {
-        None => buf.write_string("`wait` cancelled\n")
-        Some(_) => ()
+test "wait basic" {
+  @async.run(() => {
+    let buf = StringBuilder()
+    @async.with_task_group(root => {
+      root.spawn_bg() <| () => {
+        @async.sleep(200)
+        buf <+ "200ms tick\n"
+        @async.sleep(200)
+        buf <+ "400ms tick\n"
       }
-    }
-    @async.sleep(20)
-    raise Err
-  }) catch {
-    err => buf.write_string(@debug.to_string(err))
-  }
-  inspect(
-    buf.to_string(),
-    content=(
-      #|`wait` cancelled
-      #|Err
-    ),
-  )
+      let task = root.spawn(no_wait=true, () => {
+        @async.sleep(300)
+        buf <+ "task finished\n"
+      })
+      task.wait()
+      buf <+ "main task exit\n"
+    })
+    inspect(
+      buf.to_string(),
+      content=(
+        #|200ms tick
+        #|task finished
+        #|main task exit
+        #|400ms tick
+        #|
+      ),
+    )
+  })
 }
 
 ///|
-async test "try_wait" {
-  let log = StringBuilder()
-  @async.with_task_group() <| root => {
-    let task = root.spawn(no_wait=true, () => {
-      @async.sleep(450)
-      42
-    })
-    root.spawn_bg() <| () => {
-      @async.sleep(300)
-      log.write_string("300ms: \{@debug.to_string(task.try_wait())}\n")
-      @async.sleep(300)
-      log.write_string("600ms: \{@debug.to_string(task.try_wait())}\n")
+test "wait cancelled" {
+  @async.run(() => {
+    let buf = StringBuilder()
+    @async.with_task_group(root => {
+      let task = root.spawn(() => {
+        @async.sleep(1000)
+        buf <+ "task finished\n"
+      })
+      root.spawn_bg() <| () => {
+        match @async.handle_cancellation(() => task.wait()) {
+          None => buf.write_string("`wait` cancelled\n")
+          Some(_) => ()
+        }
+      }
+      @async.sleep(20)
+      raise Err
+    }) catch {
+      err => buf.write_string(@debug.to_string(err))
     }
-    log.write_string("task finished with \{task.wait()}\n")
-  }
-  inspect(
-    log.to_string(),
-    content=(
-      #|300ms: None
-      #|task finished with 42
-      #|600ms: Some(42)
-      #|
-    ),
-  )
+    inspect(
+      buf.to_string(),
+      content=(
+        #|`wait` cancelled
+        #|Err
+      ),
+    )
+  })
+}
+
+///|
+test "try_wait" {
+  @async.run(() => {
+    let log = StringBuilder()
+    @async.with_task_group() <| root => {
+      let task = root.spawn(no_wait=true, () => {
+        @async.sleep(450)
+        42
+      })
+      root.spawn_bg() <| () => {
+        @async.sleep(300)
+        log.write_string("300ms: \{@debug.to_string(task.try_wait())}\n")
+        @async.sleep(300)
+        log.write_string("600ms: \{@debug.to_string(task.try_wait())}\n")
+      }
+      log.write_string("task finished with \{task.wait()}\n")
+    }
+    inspect(
+      log.to_string(),
+      content=(
+        #|300ms: None
+        #|task finished with 42
+        #|600ms: Some(42)
+        #|
+      ),
+    )
+  })
 }

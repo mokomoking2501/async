@@ -39,26 +39,28 @@ control returns.
 
 ```moonbit check
 ///|
-async test "quick start" {
-  let log = []
-  @async.with_task_group <| group => {
-    let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
-    group.spawn_bg() <| () => {
-      for i in 0..<3 {
-        q.put(i)
-        log.push("put(\{i})")
+test "quick start" {
+  @async.run(() => {
+    let log = []
+    @async.with_task_group <| group => {
+      let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
+      group.spawn_bg() <| () => {
+        for i in 0..<3 {
+          q.put(i)
+          log.push("put(\{i})")
+        }
+      }
+      group.spawn_bg() <| () => {
+        for _ in 0..<3 {
+          let v = q.get()
+          log.push("get() => \{v}")
+        }
       }
     }
-    group.spawn_bg() <| () => {
-      for _ in 0..<3 {
-        let v = q.get()
-        log.push("get() => \{v}")
-      }
-    }
-  }
-  json_inspect(log, content=[
-    "put(0)", "put(1)", "put(2)", "get() => 0", "get() => 1", "get() => 2",
-  ])
+    json_inspect(log, content=[
+      "put(0)", "put(1)", "put(2)", "get() => 0", "get() => 1", "get() => 2",
+    ])
+  })
 }
 ```
 
@@ -85,14 +87,16 @@ this only when you trust the consumer to keep up.
 
 ```moonbit check
 ///|
-async test "unbounded never blocks" {
-  let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
-  for i in 0..<1000 {
-    q.put(i)
-  }
-  // All 1000 items now sit in the buffer.
-  let first = q.try_get()
-  debug_inspect(first, content="Some(0)")
+test "unbounded never blocks" {
+  @async.run(() => {
+    let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
+    for i in 0..<1000 {
+      q.put(i)
+    }
+    // All 1000 items now sit in the buffer.
+    let first = q.try_get()
+    debug_inspect(first, content="Some(0)")
+  })
 }
 ```
 
@@ -104,27 +108,29 @@ item. This applies backpressure automatically.
 
 ```moonbit check
 ///|
-async test "blocking creates backpressure" {
-  let log = []
-  @async.with_task_group <| group => {
-    let q = @aqueue.Queue(kind=Blocking(1))
-    group.spawn_bg() <| () => {
-      for i in 0..<3 {
-        q.put(i)
-        log.push("put(\{i})")
+test "blocking creates backpressure" {
+  @async.run(() => {
+    let log = []
+    @async.with_task_group <| group => {
+      let q = @aqueue.Queue(kind=Blocking(1))
+      group.spawn_bg() <| () => {
+        for i in 0..<3 {
+          q.put(i)
+          log.push("put(\{i})")
+        }
+      }
+      group.spawn_bg() <| () => {
+        for _ in 0..<3 {
+          let x = q.get()
+          log.push("get() => \{x}")
+          @async.sleep(100)
+        }
       }
     }
-    group.spawn_bg() <| () => {
-      for _ in 0..<3 {
-        let x = q.get()
-        log.push("get() => \{x}")
-        @async.sleep(100)
-      }
-    }
-  }
-  json_inspect(log, content=[
-    "put(0)", "get() => 0", "put(1)", "get() => 1", "put(2)", "get() => 2",
-  ])
+    json_inspect(log, content=[
+      "put(0)", "get() => 0", "put(1)", "get() => 1", "put(2)", "get() => 2",
+    ])
+  })
 }
 ```
 
@@ -135,30 +141,32 @@ directly with a `get`.
 
 ```moonbit check
 ///|
-async test "blocking with zero capacity is a rendezvous" {
-  let log = []
-  @async.with_task_group <| group => {
-    let q = @aqueue.Queue(kind=Blocking(0))
-    group.spawn_bg() <| () => {
-      for i in 0..<3 {
-        q.put(i)
-        log.push("put(\{i})")
+test "blocking with zero capacity is a rendezvous" {
+  @async.run(() => {
+    let log = []
+    @async.with_task_group <| group => {
+      let q = @aqueue.Queue(kind=Blocking(0))
+      group.spawn_bg() <| () => {
+        for i in 0..<3 {
+          q.put(i)
+          log.push("put(\{i})")
+        }
+      }
+      group.spawn_bg() <| () => {
+        for _ in 0..<3 {
+          let x = q.get()
+          log.push("get() => \{x}")
+          @async.sleep(50)
+        }
       }
     }
-    group.spawn_bg() <| () => {
-      for _ in 0..<3 {
-        let x = q.get()
-        log.push("get() => \{x}")
-        @async.sleep(50)
-      }
-    }
-  }
-  // Every `get` strictly precedes the matching `put`'s log entry,
-  // because the producer cannot record `put(i)` until the buffer
-  // (size 0) hands the value off to a waiting reader.
-  json_inspect(log, content=[
-    "get() => 0", "put(0)", "get() => 1", "put(1)", "get() => 2", "put(2)",
-  ])
+    // Every `get` strictly precedes the matching `put`'s log entry,
+    // because the producer cannot record `put(i)` until the buffer
+    // (size 0) hands the value off to a waiting reader.
+    json_inspect(log, content=[
+      "get() => 0", "put(0)", "get() => 1", "put(1)", "get() => 2", "put(2)",
+    ])
+  })
 }
 ```
 
@@ -170,17 +178,19 @@ state" channels where stale data is uninteresting.
 
 ```moonbit check
 ///|
-async test "discard oldest" {
-  let q = @aqueue.Queue(kind=DiscardOldest(2))
-  for i in 1..<=3 {
-    q.put(i)
-  }
-  // Item `1` was pushed out by `3`.
-  let result = []
-  while q.try_get() is Some(x) {
-    result.push(x)
-  }
-  json_inspect(result, content=[2, 3])
+test "discard oldest" {
+  @async.run(() => {
+    let q = @aqueue.Queue(kind=DiscardOldest(2))
+    for i in 1..<=3 {
+      q.put(i)
+    }
+    // Item `1` was pushed out by `3`.
+    let result = []
+    while q.try_get() is Some(x) {
+      result.push(x)
+    }
+    json_inspect(result, content=[2, 3])
+  })
 }
 ```
 
@@ -194,17 +204,19 @@ When the buffer is full, the **incoming** item is silently dropped.
 
 ```moonbit check
 ///|
-async test "discard latest" {
-  let q = @aqueue.Queue(kind=DiscardLatest(2))
-  for i in 1..<=3 {
-    q.put(i)
-  }
-  // Item `3` was dropped because the buffer was already full.
-  let result = []
-  while q.try_get() is Some(x) {
-    result.push(x)
-  }
-  json_inspect(result, content=[1, 2])
+test "discard latest" {
+  @async.run(() => {
+    let q = @aqueue.Queue(kind=DiscardLatest(2))
+    for i in 1..<=3 {
+      q.put(i)
+    }
+    // Item `3` was dropped because the buffer was already full.
+    let result = []
+    while q.try_get() is Some(x) {
+      result.push(x)
+    }
+    json_inspect(result, content=[1, 2])
+  })
 }
 ```
 
@@ -230,18 +242,20 @@ end-of-stream signal.
 
 ```moonbit check
 ///|
-async test "soft close drains buffered items" {
-  let q = @aqueue.Queue(kind=Unbounded)
-  q.put(1)
-  q.put(2)
-  q.close()
-  // Reads still succeed until the buffer is empty.
-  debug_inspect(q.get(), content="1")
-  debug_inspect(q.get(), content="2")
-  inspect(
-    @test_util.expect_error_async(() => q.get()),
-    content="QueueAlreadyClosed",
-  )
+test "soft close drains buffered items" {
+  @async.run(() => {
+    let q = @aqueue.Queue(kind=Unbounded)
+    q.put(1)
+    q.put(2)
+    q.close()
+    // Reads still succeed until the buffer is empty.
+    debug_inspect(q.get(), content="1")
+    debug_inspect(q.get(), content="2")
+    inspect(
+      @test_util.expect_error_async(() => q.get()),
+      content="QueueAlreadyClosed",
+    )
+  })
 }
 ```
 
@@ -252,15 +266,17 @@ subsequent reads raise `QueueAlreadyClosed`.
 
 ```moonbit check
 ///|
-async test "hard close discards buffered items" {
-  let q = @aqueue.Queue(kind=Unbounded)
-  q.put(1)
-  q.put(2)
-  q.close(clear=true)
-  inspect(
-    @test_util.expect_error_async(() => q.get()),
-    content="QueueAlreadyClosed",
-  )
+test "hard close discards buffered items" {
+  @async.run(() => {
+    let q = @aqueue.Queue(kind=Unbounded)
+    q.put(1)
+    q.put(2)
+    q.close(clear=true)
+    inspect(
+      @test_util.expect_error_async(() => q.get()),
+      content="QueueAlreadyClosed",
+    )
+  })
 }
 ```
 
@@ -268,17 +284,19 @@ After close, all writes — buffered or otherwise — fail immediately:
 
 ```moonbit check
 ///|
-async test "writes after close fail" {
-  let q = @aqueue.Queue(kind=Unbounded)
-  q.close()
-  debug_inspect(
-    @test_util.expect_error_async(() => q.put(42)),
-    content="QueueAlreadyClosed",
-  )
-  debug_inspect(
-    @test_util.expect_error_async(() => q.try_put(42)),
-    content="QueueAlreadyClosed",
-  )
+test "writes after close fail" {
+  @async.run(() => {
+    let q = @aqueue.Queue(kind=Unbounded)
+    q.close()
+    debug_inspect(
+      @test_util.expect_error_async(() => q.put(42)),
+      content="QueueAlreadyClosed",
+    )
+    debug_inspect(
+      @test_util.expect_error_async(() => q.try_put(42)),
+      content="QueueAlreadyClosed",
+    )
+  })
 }
 ```
 
@@ -287,24 +305,26 @@ and the consumer looping with `try ... catch { _ => break }`:
 
 ```moonbit check
 ///|
-async test "close as end-of-stream signal" {
-  let received = []
-  @async.with_task_group <| group => {
-    // Capacity 1 forces the producer to suspend between puts,
-    // so the consumer can drain each item before `close()` runs.
-    let q = @aqueue.Queue(kind=Blocking(1))
-    group.spawn_bg() <| () => {
-      for word in ["alpha", "beta", "gamma"] {
-        q.put(word)
+test "close as end-of-stream signal" {
+  @async.run(() => {
+    let received = []
+    @async.with_task_group <| group => {
+      // Capacity 1 forces the producer to suspend between puts,
+      // so the consumer can drain each item before `close()` runs.
+      let q = @aqueue.Queue(kind=Blocking(1))
+      group.spawn_bg() <| () => {
+        for word in ["alpha", "beta", "gamma"] {
+          q.put(word)
+        }
+        q.close()
       }
-      q.close()
+      while true {
+        let v = q.get() catch { _ => break }
+        received.push(v)
+      }
     }
-    while true {
-      let v = q.get() catch { _ => break }
-      received.push(v)
-    }
-  }
-  json_inspect(received, content=["alpha", "beta", "gamma"])
+    json_inspect(received, content=["alpha", "beta", "gamma"])
+  })
 }
 ```
 
@@ -314,20 +334,22 @@ when `close()` is called, that `put` is unblocked with
 
 ```moonbit check
 ///|
-async test "blocked put fails when queue is closed" {
-  @async.with_task_group(root => {
-    let q = @aqueue.Queue(kind=Blocking(1))
-    q.put(1) // fills the buffer
-    root.spawn_bg(() => {
-      @async.sleep(50)
-      q.close()
+test "blocked put fails when queue is closed" {
+  @async.run(() => {
+    @async.with_task_group(root => {
+      let q = @aqueue.Queue(kind=Blocking(1))
+      q.put(1) // fills the buffer
+      root.spawn_bg(() => {
+        @async.sleep(50)
+        q.close()
+      })
+      // This `put` blocks because the buffer is full, then gets
+      // unblocked when `close()` runs.
+      debug_inspect(
+        @test_util.expect_error_async(() => q.put(2)),
+        content="QueueAlreadyClosed",
+      )
     })
-    // This `put` blocks because the buffer is full, then gets
-    // unblocked when `close()` runs.
-    debug_inspect(
-      @test_util.expect_error_async(() => q.put(2)),
-      content="QueueAlreadyClosed",
-    )
   })
 }
 ```
@@ -342,10 +364,12 @@ ended (e.g. an upstream failure vs. a normal completion).
 suberror MyDone derive(Debug)
 
 ///|
-async test "custom close error" {
-  let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
-  q.close(error=MyDone)
-  debug_inspect(@test_util.expect_error_async(() => q.get()), content="MyDone")
+test "custom close error" {
+  @async.run(() => {
+    let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
+    q.close(error=MyDone)
+    debug_inspect(@test_util.expect_error_async(() => q.get()), content="MyDone")
+  })
 }
 ```
 
@@ -386,31 +410,33 @@ stream. Below, two producers feed numbered items into one consumer.
 
 ```moonbit check
 ///|
-async test "fan-in merges multiple producers" {
-  let received = []
-  @async.with_task_group <| group => {
-    let q : @aqueue.Queue[String] = Queue(kind=Unbounded)
-    // Producer A puts items at time 0, 100, 200 ms.
-    group.spawn_bg() <| () => {
-      for i in 0..<3 {
-        q.put("A\{i}")
-        @async.sleep(100)
+test "fan-in merges multiple producers" {
+  @async.run(() => {
+    let received = []
+    @async.with_task_group <| group => {
+      let q : @aqueue.Queue[String] = Queue(kind=Unbounded)
+      // Producer A puts items at time 0, 100, 200 ms.
+      group.spawn_bg() <| () => {
+        for i in 0..<3 {
+          q.put("A\{i}")
+          @async.sleep(100)
+        }
+      }
+      // Producer B puts items at 50, 150, 250 ms.
+      group.spawn_bg() <| () => {
+        @async.sleep(50)
+        for i in 0..<3 {
+          q.put("B\{i}")
+          @async.sleep(100)
+        }
+      }
+      // Consumer drains 6 items.
+      for _ in 0..<6 {
+        received.push(q.get())
       }
     }
-    // Producer B puts items at 50, 150, 250 ms.
-    group.spawn_bg() <| () => {
-      @async.sleep(50)
-      for i in 0..<3 {
-        q.put("B\{i}")
-        @async.sleep(100)
-      }
-    }
-    // Consumer drains 6 items.
-    for _ in 0..<6 {
-      received.push(q.get())
-    }
-  }
-  json_inspect(received, content=["A0", "B0", "A1", "B1", "A2", "B2"])
+    json_inspect(received, content=["A0", "B0", "A1", "B1", "A2", "B2"])
+  })
 }
 ```
 
@@ -425,34 +451,36 @@ simply close the queue with `clear=false` (the default):
 
 ```moonbit check
 ///|
-async test "fan-out distributes work to a pool" {
-  let work_by_worker : Array[Array[Int32]] = [[], [], []]
-  @async.with_task_group <| group => {
-    let q : @aqueue.Queue[Int32] = Queue(kind=Blocking(1))
-    for w in 0..<3 {
-      group.spawn_bg(allow_failure=true) <| () => {
-        for ;; {
-          let item = q.get()
-          work_by_worker[w].push(item)
-          @async.sleep(20) // simulate per-item processing cost
+test "fan-out distributes work to a pool" {
+  @async.run(() => {
+    let work_by_worker : Array[Array[Int32]] = [[], [], []]
+    @async.with_task_group <| group => {
+      let q : @aqueue.Queue[Int32] = Queue(kind=Blocking(1))
+      for w in 0..<3 {
+        group.spawn_bg(allow_failure=true) <| () => {
+          for ;; {
+            let item = q.get()
+            work_by_worker[w].push(item)
+            @async.sleep(20) // simulate per-item processing cost
+          }
         }
       }
+      for i in 0..<9 {
+        q.put(i)
+      }
+      q.close()
     }
-    for i in 0..<9 {
-      q.put(i)
+    // Every item is processed exactly once, and the union of the
+    // workers' logs is the full input range.
+    let total = []
+    for arr in work_by_worker {
+      for x in arr {
+        total.push(x)
+      }
     }
-    q.close()
-  }
-  // Every item is processed exactly once, and the union of the
-  // workers' logs is the full input range.
-  let total = []
-  for arr in work_by_worker {
-    for x in arr {
-      total.push(x)
-    }
-  }
-  total.sort()
-  json_inspect(total, content=[0, 1, 2, 3, 4, 5, 6, 7, 8])
+    total.sort()
+    json_inspect(total, content=[0, 1, 2, 3, 4, 5, 6, 7, 8])
+  })
 }
 ```
 
@@ -465,24 +493,26 @@ wait order explicit.
 
 ```moonbit check
 ///|
-async test "readers are woken FIFO" {
-  let log = []
-  @async.with_task_group(root => {
-    let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
-    // Reader 1 starts waiting at ~0 ms.
-    root.spawn_bg(() => log.push("r1 got \{q.get()}"))
-    // Reader 2 starts waiting at ~50 ms.
-    root.spawn_bg(() => {
-      @async.sleep(50)
-      log.push("r2 got \{q.get()}")
+test "readers are woken FIFO" {
+  @async.run(() => {
+    let log = []
+    @async.with_task_group(root => {
+      let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
+      // Reader 1 starts waiting at ~0 ms.
+      root.spawn_bg(() => log.push("r1 got \{q.get()}"))
+      // Reader 2 starts waiting at ~50 ms.
+      root.spawn_bg(() => {
+        @async.sleep(50)
+        log.push("r2 got \{q.get()}")
+      })
+      // Producer puts two items at 100 ms.
+      @async.sleep(100)
+      q.put(1)
+      q.put(2)
     })
-    // Producer puts two items at 100 ms.
-    @async.sleep(100)
-    q.put(1)
-    q.put(2)
+    // Reader 1 enqueued first, so it gets `1`; reader 2 gets `2`.
+    json_inspect(log, content=["r1 got 1", "r2 got 2"])
   })
-  // Reader 1 enqueued first, so it gets `1`; reader 2 gets `2`.
-  json_inspect(log, content=["r1 got 1", "r2 got 2"])
 }
 ```
 

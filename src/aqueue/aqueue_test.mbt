@@ -13,185 +13,197 @@
 // limitations under the License.
 
 ///|
-async test "aqueue basic" {
-  let log = StringBuilder()
-  @async.with_task_group() <| root => {
-    let queue = @aqueue.Queue(kind=Unbounded)
-    root.spawn_bg() <| () => {
-      for _ in 0..<6 {
-        log.write_string("get => \{queue.get()}\n")
+test "aqueue basic" {
+  @async.run(() => {
+    let log = StringBuilder()
+    @async.with_task_group() <| root => {
+      let queue = @aqueue.Queue(kind=Unbounded)
+      root.spawn_bg() <| () => {
+        for _ in 0..<6 {
+          log.write_string("get => \{queue.get()}\n")
+        }
+      }
+      root.spawn_bg() <| () => {
+        for x in 0..<6 {
+          @async.sleep(70)
+          queue.put(x)
+          log.write_string("put(\{x})\n")
+        }
       }
     }
-    root.spawn_bg() <| () => {
-      for x in 0..<6 {
+    inspect(
+      log.to_string(),
+      content=(
+        #|put(0)
+        #|get => 0
+        #|put(1)
+        #|get => 1
+        #|put(2)
+        #|get => 2
+        #|put(3)
+        #|get => 3
+        #|put(4)
+        #|get => 4
+        #|put(5)
+        #|get => 5
+        #|
+      ),
+    )
+  })
+}
+
+///|
+test "aqueue multi-reader" {
+  @async.run(() => {
+    let log = StringBuilder()
+    @async.with_task_group() <| root => {
+      let queue = @aqueue.Queue(kind=Unbounded)
+      root.spawn_bg() <| () => {
         @async.sleep(70)
-        queue.put(x)
-        log.write_string("put(\{x})\n")
-      }
-    }
-  }
-  inspect(
-    log.to_string(),
-    content=(
-      #|put(0)
-      #|get => 0
-      #|put(1)
-      #|get => 1
-      #|put(2)
-      #|get => 2
-      #|put(3)
-      #|get => 3
-      #|put(4)
-      #|get => 4
-      #|put(5)
-      #|get => 5
-      #|
-    ),
-  )
-}
-
-///|
-async test "aqueue multi-reader" {
-  let log = StringBuilder()
-  @async.with_task_group() <| root => {
-    let queue = @aqueue.Queue(kind=Unbounded)
-    root.spawn_bg() <| () => {
-      @async.sleep(70)
-      let x = queue.get()
-      log.write_string("task 1: get => \{x}\n")
-    }
-    root.spawn_bg() <| () => {
-      let x = queue.get()
-      log.write_string("task 2: get => \{x}\n")
-    }
-    @async.sleep(170)
-    queue.put(1)
-    queue.put(2)
-  }
-  inspect(
-    log.to_string(),
-    content=(
-      #|task 2: get => 1
-      #|task 1: get => 2
-      #|
-    ),
-  )
-}
-
-///|
-async test "aqueue cancellation" {
-  let log = StringBuilder()
-  let queue : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
-  @async.with_timeout(350, () => {
-    match @async.handle_cancellation(() => queue.get()) {
-      None => log.write_string("`queue.get()` cancelled\n")
-      Some(x) => log.write_string("get => \{x}\n")
-    }
-  }) catch {
-    @async.TimeoutError => ()
-    err => raise err
-  }
-  inspect(
-    log.to_string(),
-    content=(
-      #|`queue.get()` cancelled
-      #|
-    ),
-  )
-}
-
-///|
-async test "aqueue cancellation no_swallow" {
-  // `get` should not swallow the value
-  let log = StringBuilder()
-  @async.with_task_group() <| group => {
-    let q = @aqueue.Queue(kind=Unbounded)
-    let get_task = group.spawn(() => log.write_string("get() => \{q.get()}\n"))
-    @async.sleep(100)
-    q.put(42)
-    get_task.cancel()
-    @async.sleep(100)
-    debug_inspect(q.try_get(), content="None")
-  }
-  inspect(
-    log.to_string(),
-    content=(
-      #|get() => 42
-      #|
-    ),
-  )
-}
-
-///|
-async test "aqueue fairness" {
-  let log = StringBuilder()
-  @async.with_task_group() <| root => {
-    let queue = @aqueue.Queue(kind=Unbounded)
-    root.spawn_bg() <| () => {
-      for _ in 0..<2 {
         let x = queue.get()
         log.write_string("task 1: get => \{x}\n")
       }
-    }
-    root.spawn_bg() <| () => {
-      for _ in 0..<2 {
+      root.spawn_bg() <| () => {
         let x = queue.get()
         log.write_string("task 2: get => \{x}\n")
       }
+      @async.sleep(170)
+      queue.put(1)
+      queue.put(2)
     }
-    @async.sleep(70)
-    queue.put(1)
-    queue.put(2)
-    @async.sleep(70)
-    queue.put(3)
-    queue.put(4)
-  }
-  inspect(
-    log.to_string(),
-    content=(
-      #|task 1: get => 1
-      #|task 2: get => 2
-      #|task 1: get => 3
-      #|task 2: get => 4
-      #|
-    ),
-  )
+    inspect(
+      log.to_string(),
+      content=(
+        #|task 2: get => 1
+        #|task 1: get => 2
+        #|
+      ),
+    )
+  })
 }
 
 ///|
-async test "aqueue fairness2" {
-  let log = StringBuilder()
-  @async.with_task_group() <| root => {
-    let queue = @aqueue.Queue(kind=Unbounded)
-    queue.put(1)
-    root.spawn_bg() <| () => {
-      for _ in 0..<2 {
-        let x = queue.get()
-        log.write_string("task 1: get => \{x}\n")
-        @async.sleep(200)
-        queue.put(x + 1)
+test "aqueue cancellation" {
+  @async.run(() => {
+    let log = StringBuilder()
+    let queue : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
+    @async.with_timeout(350, () => {
+      match @async.handle_cancellation(() => queue.get()) {
+        None => log.write_string("`queue.get()` cancelled\n")
+        Some(x) => log.write_string("get => \{x}\n")
       }
+    }) catch {
+      @async.TimeoutError => ()
+      err => raise err
     }
-    root.spawn_bg() <| () => {
+    inspect(
+      log.to_string(),
+      content=(
+        #|`queue.get()` cancelled
+        #|
+      ),
+    )
+  })
+}
+
+///|
+test "aqueue cancellation no_swallow" {
+  @async.run(() => {
+    // `get` should not swallow the value
+    let log = StringBuilder()
+    @async.with_task_group() <| group => {
+      let q = @aqueue.Queue(kind=Unbounded)
+      let get_task = group.spawn(() => log.write_string("get() => \{q.get()}\n"))
       @async.sleep(100)
-      for _ in 0..<2 {
-        let x = queue.get()
-        log.write_string("task 2: get => \{x}\n")
-        @async.sleep(200)
-        queue.put(x + 1)
+      q.put(42)
+      get_task.cancel()
+      @async.sleep(100)
+      debug_inspect(q.try_get(), content="None")
+    }
+    inspect(
+      log.to_string(),
+      content=(
+        #|get() => 42
+        #|
+      ),
+    )
+  })
+}
+
+///|
+test "aqueue fairness" {
+  @async.run(() => {
+    let log = StringBuilder()
+    @async.with_task_group() <| root => {
+      let queue = @aqueue.Queue(kind=Unbounded)
+      root.spawn_bg() <| () => {
+        for _ in 0..<2 {
+          let x = queue.get()
+          log.write_string("task 1: get => \{x}\n")
+        }
+      }
+      root.spawn_bg() <| () => {
+        for _ in 0..<2 {
+          let x = queue.get()
+          log.write_string("task 2: get => \{x}\n")
+        }
+      }
+      @async.sleep(70)
+      queue.put(1)
+      queue.put(2)
+      @async.sleep(70)
+      queue.put(3)
+      queue.put(4)
+    }
+    inspect(
+      log.to_string(),
+      content=(
+        #|task 1: get => 1
+        #|task 2: get => 2
+        #|task 1: get => 3
+        #|task 2: get => 4
+        #|
+      ),
+    )
+  })
+}
+
+///|
+test "aqueue fairness2" {
+  @async.run(() => {
+    let log = StringBuilder()
+    @async.with_task_group() <| root => {
+      let queue = @aqueue.Queue(kind=Unbounded)
+      queue.put(1)
+      root.spawn_bg() <| () => {
+        for _ in 0..<2 {
+          let x = queue.get()
+          log.write_string("task 1: get => \{x}\n")
+          @async.sleep(200)
+          queue.put(x + 1)
+        }
+      }
+      root.spawn_bg() <| () => {
+        @async.sleep(100)
+        for _ in 0..<2 {
+          let x = queue.get()
+          log.write_string("task 2: get => \{x}\n")
+          @async.sleep(200)
+          queue.put(x + 1)
+        }
       }
     }
-  }
-  inspect(
-    log.to_string(),
-    content=(
-      #|task 1: get => 1
-      #|task 2: get => 2
-      #|task 1: get => 3
-      #|task 2: get => 4
-      #|
-    ),
-  )
+    inspect(
+      log.to_string(),
+      content=(
+        #|task 1: get => 1
+        #|task 2: get => 2
+        #|task 1: get => 3
+        #|task 2: get => 4
+        #|
+      ),
+    )
+  })
 }
 
 ///|
