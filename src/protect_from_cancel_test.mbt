@@ -66,7 +66,9 @@ test "protect_from_cancel wait" {
       @async.with_task_group(group => {
         group.spawn_bg() <| () => {
           @async.sleep(300)
-          log.write_string("trying to cancel the group containing critial job\n")
+          log.write_string(
+            "trying to cancel the group containing critial job\n",
+          )
           raise Err
         }
         @async.protect_from_cancel() <| () => {

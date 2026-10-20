@@ -158,8 +158,9 @@ test "blocking fairness2" {
       inspect(queue.get(), content="0")
     }
     json_inspect(log, content=[
-      "task 1: put() completed", "task 1: get() => 0", "task 2: put() completed", "task 2: get() => 0",
-      "task 1: put() completed", "task 1: get() => 1", "task 2: put() completed", "task 2: get() => 1",
+      "task 1: put() completed", "task 1: get() => 0", "task 2: put() completed",
+      "task 2: get() => 0", "task 1: put() completed", "task 1: get() => 1", "task 2: put() completed",
+      "task 2: get() => 1",
     ])
   })
 }

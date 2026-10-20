@@ -95,7 +95,7 @@ pub fn with_event_loop(f : async () -> Unit) -> Unit raise {
   guard curr_loop.val is None else {
     abort("an event loop is already running on this task")
   }
-  let evloop = { timers: @sorted_set.SortedSet([]), blocked_tasks: 0 }
+  let evloop = { timers: @sorted_set.SortedSet([]), blocked_tasks: 0, }
   curr_loop.val = Some(evloop)
   port_attach()
   defer {

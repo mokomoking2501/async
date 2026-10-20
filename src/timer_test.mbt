@@ -141,7 +141,9 @@ test "Timer::cancel" {
       }
       group.spawn_bg() <| () => {
         let result = @test_util.expect_error_async(() => timer.wait())
-        log.push("Timer::wait(): \{@debug.to_string(result)} at tick #\{tick()}")
+        log.push(
+          "Timer::wait(): \{@debug.to_string(result)} at tick #\{tick()}",
+        )
       }
       @async.sleep(600)
       let err = @test_util.expect_error_async(() => timer.wait())

@@ -107,8 +107,8 @@ test "mutex fairness" {
       }
     }
     json_inspect(log, content=[
-      "task 1 acquired mutex", "task 2 acquired mutex", "task 1 acquired mutex", "task 2 acquired mutex",
-      "task 1 acquired mutex", "task 2 acquired mutex",
+      "task 1 acquired mutex", "task 2 acquired mutex", "task 1 acquired mutex",
+      "task 2 acquired mutex", "task 1 acquired mutex", "task 2 acquired mutex",
     ])
   })
 }

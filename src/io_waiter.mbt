@@ -26,7 +26,7 @@ pub struct Poller {
 /// work. Other tasks and ISRs notify the loop from C with
 /// `async_rt_notify()` / `async_rt_notify_from_isr()`.
 pub fn add_poller(poll : () -> Int64?) -> Poller {
-  { inner: @event_loop.add_poller(poll) }
+  { inner: @event_loop.add_poller(poll), }
 }
 
 ///|
@@ -45,7 +45,7 @@ pub struct IoWaiter {
 
 ///|
 pub fn IoWaiter::new() -> IoWaiter {
-  { waiters: [] }
+  { waiters: [], }
 }
 
 ///|
@@ -53,11 +53,9 @@ pub fn IoWaiter::new() -> IoWaiter {
 pub async fn IoWaiter::wait(self : IoWaiter) -> Unit {
   let coro = @coroutine.current_coroutine()
   self.waiters.push(coro)
-  defer {
-    if self.waiters.search_by(c => physical_equal(c, coro)) is Some(index) {
-      ignore(self.waiters.remove(index))
-    }
-  }
+  defer (if self.waiters.search_by(c => physical_equal(c, coro)) is Some(index) {
+    ignore(self.waiters.remove(index))
+  })
   @event_loop.suspend_io()
 }
 

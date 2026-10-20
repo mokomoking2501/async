@@ -34,7 +34,7 @@ let poller_id : Ref[Int32] = Ref(0)
 /// across loops until removed).
 pub fn add_poller(poll : () -> Int64?) -> Poller {
   poller_id.val += 1
-  let poller = { id: poller_id.val, poll }
+  let poller = { id: poller_id.val, poll, }
   pollers.push(poller)
   poller
 }

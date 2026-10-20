@@ -368,7 +368,10 @@ test "custom close error" {
   @async.run(() => {
     let q : @aqueue.Queue[Int32] = Queue(kind=Unbounded)
     q.close(error=MyDone)
-    debug_inspect(@test_util.expect_error_async(() => q.get()), content="MyDone")
+    debug_inspect(
+      @test_util.expect_error_async(() => q.get()),
+      content="MyDone",
+    )
   })
 }
 ```
