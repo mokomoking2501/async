@@ -55,5 +55,14 @@ moon run ../moonbit_rzn2l/tools/windows_toolchain_20260916.mbtx LOG moon -C asyn
 
 ## 固件构建
 
-固件构建（moonbit_rzn2l `firmware_build`）不读 moon.pkg 的 native-stub，用到本包时要把 `src/internal/event_loop/rt_port.c`
-加进它的 C 源文件清单，并保证能包含 `FreeRTOS.h`、`task.h`。
+两个固件构建工具都从 `moon build --dry-run` 的计划里取依赖包的 native-stub（2026-10-23 起），`rt_port.c` 自动带上，
+由平台工程带 FreeRTOS 头文件编译：
+
+- RZ/N2L（moonbit_rzn2l `firmware_build`，`src/tooling/firmware_build/deps.mbt`）：暂存到工程的 `src/moonbit_deps`，
+  副本前面加 `RZN2L_FREERTOS_TARGET`，通知下标用缺省的 1（EtherKit 工程的 `configTASK_NOTIFICATION_ARRAY_ENTRIES` 是 2，
+  下标 0 是平台的以太网/ESC 通知；以太网中断经弱引用的 `async_rt_notify_from_isr` 唤醒事件循环）。
+- TLDR1 的 APU1（moonbit_tldr1 `tools/amp.mbtx fw`）：复制进厂商工程的 `src/tldr1/deps/`，加 `ASYNC_RT_FREERTOS` 与
+  `ASYNC_RT_NOTIFY_INDEX=0`（厂商 FreeRTOS 每任务只有 1 个通知）。
+- 只编一份：带 C 状态的依赖（本包的 `loop_task`）只能给一个 MoonBit 世界用。
+
+板上验证：EtherKit 的 IP 世界（moonbit_rzn2l `docs/tooling/ip_world.md`）、APU1 的 `moonbit_tldr1/src/cmd/amp_async`。
