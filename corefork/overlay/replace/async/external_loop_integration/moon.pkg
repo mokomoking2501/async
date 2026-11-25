@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/builtin",
+}
+
+supported_targets = "native"
+
+options(experimental: true)

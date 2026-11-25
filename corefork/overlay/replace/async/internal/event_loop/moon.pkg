@@ -1,0 +1,19 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/ref",
+  "moonbitlang/core/set",
+  "moonbitlang/core/sorted_set",
+  "moonbitlang/core/async/external_loop_integration",
+  "moonbitlang/core/async/internal/coroutine",
+  "moonbitlang/core/async/types",
+}
+
+supported_targets = "native"
+
+options(
+  "allow-experimental-packages": [
+    "moonbitlang/core/async/external_loop_integration",
+    "moonbitlang/core/async/types",
+  ],
+  "native-stub": [ "rt_port.c" ],
+)

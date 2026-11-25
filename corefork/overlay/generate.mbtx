@@ -1,0 +1,431 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+const WORK = "C:/cx/corefork"
+
+///|
+const EVENT_LOOP = "async/internal/event_loop"
+
+///|
+const STAMP = "corefork-version.json"
+
+///|
+let excluded_dirs : ReadOnlyArray[String] = [
+  "_build", ".git", "TestFiles", "test_keys", "keys", "captures",
+]
+
+///|
+let excluded_extensions : ReadOnlyArray[String] = [
+  ".pem", ".key", ".pfx", ".p12", ".crt", ".der",
+]
+
+///|
+async fn checked(
+  program : String,
+  args : Array[String],
+  cwd? : StringView,
+  stdin? : @process.ProcessInput,
+) -> String {
+  let result = @process.run(
+    program,
+    args,
+    cwd?,
+    stdin?,
+    stdout=Collect,
+    stderr=Collect,
+  )
+  guard result.exit_code == 0 else {
+    fail(
+      "\{program} 执行失败（\{result.exit_code}）\n\{result.stdout_text()}\n\{result.stderr_text()}",
+    )
+  }
+  result.stdout_text().trim().to_owned()
+}
+
+///|
+fn lines(text : String) -> Array[String] {
+  text
+  .split("\n")
+  .map(line => line.trim().to_owned())
+  .filter(line => line != "")
+  .collect()
+}
+
+///|
+fn portable(path : String) -> String {
+  path.replace_all(old="\\", new="/").trim_end(chars="/").to_owned()
+}
+
+///|
+fn native_path(path : String) -> String {
+  path.replace_all(old="/", new="\\")
+}
+
+///|
+fn excluded_file(name : String) -> Bool {
+  let lower = name.to_lower()
+  lower.contains("keylog") ||
+  lower.contains(".pcap") ||
+  excluded_extensions.any(extension => lower.has_suffix(extension))
+}
+
+///|
+async fn collect_files(
+  root : String,
+  relative : String,
+  files : Array[String],
+) -> Unit {
+  for name in @fs.readdir(root + "/" + relative, include_hidden=true) {
+    if excluded_dirs.any(dir => dir.to_lower() == name.to_lower()) ||
+      excluded_file(name) {
+      continue
+    }
+    let path = relative + name
+    match @fs.kind(root + "/" + path, follow_symlink=false) {
+      Directory => collect_files(root, path + "/", files)
+      Regular => files.push(path)
+      _ => fail("输入含有不支持的文件类型：\{root}/\{path}")
+    }
+  }
+}
+
+///|
+// 按相对路径排序，再对“文件哈希和相对路径”的清单取 Git blob 哈希。
+async fn digest(root : String, stage : String) -> (String, Map[String, String]) {
+  let files = []
+  collect_files(root, "", files)
+  files.sort()
+  let manifest = stage + "/manifest"
+  // 给 git 绝对路径：root 在某个 git 仓库的子目录里时，--stdin-paths
+  // 不按 cwd 解析相对路径（补丁放进 async_rt 仓库后遇到）
+  @fs.write_text(
+    manifest,
+    files.map(path => root + "/" + path).join("\n") + "\n",
+  )
+  let hashes = lines(
+    checked(
+      "git",
+      ["hash-object", "--no-filters", "--stdin-paths"],
+      cwd=root,
+      stdin=FromFile(manifest),
+    ),
+  )
+  guard files.length() == hashes.length() else {
+    fail("输入文件与哈希数目不同：\{root}")
+  }
+  let entries = Map([])
+  let records = []
+  for i, path in files {
+    entries[path] = hashes[i]
+    records.push("\{hashes[i]}  \{path}")
+  }
+  @fs.write_text(manifest, records.join("\n") + "\n")
+  let hash = checked("git", ["hash-object", "--no-filters", "--", manifest])
+  (hash, entries)
+}
+
+///|
+async fn verify_source(
+  overlay : String,
+  source_hashes : Map[String, String],
+) -> Unit {
+  let entries = lines(@fs.read_text(overlay + "/upstream.git-hash"))
+  let mut expected_event_files = 0
+  for entry in entries {
+    guard entry.split_once("  ") is Some((hash, path)) else {
+      fail("无效的上游哈希记录：\{entry}")
+    }
+    guard source_hashes.get(path.to_owned()) == Some(hash.to_owned()) else {
+      fail("原版文件哈希不符：\{path}")
+    }
+    if path.has_prefix(EVENT_LOOP + "/") {
+      expected_event_files += 1
+    }
+  }
+  let actual_event_files = source_hashes
+    .keys()
+    .filter(path => path.has_prefix(EVENT_LOOP + "/"))
+    .count()
+  guard actual_event_files == expected_event_files else {
+    fail("原版 event_loop 的文件清单已变化")
+  }
+}
+
+///|
+async fn copy_source(
+  source : String,
+  destination : String,
+  overlay : String,
+) -> Unit {
+  let omitted = lines(@fs.read_text(overlay + "/remove.txt"))
+  omitted.push(EVENT_LOOP)
+  let args = [
+    native_path(source),
+    native_path(destination),
+    "/E",
+    "/R:0",
+    "/W:0",
+    "/XJ",
+    "/NFL",
+    "/NDL",
+    "/NJH",
+    "/NJS",
+    "/NP",
+    "/XD",
+  ]
+  args.push_iter(excluded_dirs.iter())
+  for path in omitted {
+    guard path.has_prefix("async/") &&
+      !path.contains("..") &&
+      !path.contains("\\") else {
+      fail("无效的剔除路径：\{path}")
+    }
+    args.push(native_path(source + "/" + path))
+  }
+  args.push_iter(["/XF", "*keylog*", "*.pcap*"].iter())
+  for extension in excluded_extensions {
+    args.push("*" + extension)
+  }
+  let result = @process.run(
+    "robocopy.exe",
+    args,
+    stdout=Collect,
+    stderr=DuplicateStdout,
+  )
+  // robocopy 的 0–7 表示成功，8 及以上表示复制失败。
+  guard result.exit_code < 8 else {
+    fail(
+      "复制原版 core 失败（\{result.exit_code}）\n\{result.stdout_text()}",
+    )
+  }
+  for path in omitted {
+    guard !@fs.exists(destination + "/" + path) else {
+      fail("剔除路径仍存在：\{path}")
+    }
+  }
+}
+
+///|
+async fn copy_overlay(from : String, to : String) -> Unit {
+  @fs.mkdir(to, allow_exist=true, recursive=true)
+  for name in @fs.readdir(from, include_hidden=true) {
+    let src = from + "/" + name
+    let dest = to + "/" + name
+    match @fs.kind(src, follow_symlink=false) {
+      Directory => copy_overlay(src, dest)
+      Regular => @fs.write_binary(dest, @fs.read_binary(src))
+      _ => fail("不支持的覆盖文件类型：\{src}")
+    }
+  }
+}
+
+///|
+async fn prepare_gzip_tests(destination : String) -> Unit {
+  let internal_tests = destination +
+    "/async/internal/gzip_internal/gzip_internal_test.mbt"
+  let fixture = "@fs.read_binary(\"async/internal/gzip_internal/decoder.mbt\")"
+  let original = @fs.read_text(internal_tests)
+  guard original.split(fixture).count() == 5 else {
+    fail("gzip 文件夹具的四处调用已变化")
+  }
+  // 用确定性的多块数据保留四组分块测试。
+  let adapted = original
+    .replace_all(
+      old=fixture,
+      new="Bytes::makei(16384, i => ((i / 13 + i % 37) & 255).to_byte())",
+    )
+    .replace_all(old="async test \"gzip ", new="test \"gzip ")
+  @fs.write_text(internal_tests, adapted)
+  // 仅删去依赖 Node 子进程的段，保留流式编解码测试。
+  let stream_tests = destination + "/async/gzip/gzip_test.mbt"
+  let blocks = @fs.read_text(stream_tests)
+    .split("///|")
+    .map(block => block.to_owned())
+    .collect()
+  let retained = blocks.filter(block => {
+    !block.contains("#cfg(any(target=\"native\", target=\"wasm\"))")
+  })
+  guard blocks.length() - retained.length() == 6 else {
+    fail("gzip 的 Node 互操作测试边界已变化")
+  }
+  @fs.write_text(stream_tests, retained.join("///|"))
+}
+
+///|
+async fn local_time() -> String {
+  checked("powershell.exe", ["-NoProfile", "-Command", "Get-Date -Format o"])
+}
+
+///|
+async fn bundle(destination : String, moon : String, work : String) -> Unit {
+  let log = work + "/compile_times.log"
+  let label = "poll 分叉 core native bundle"
+  @fs.write_text(
+    log,
+    "\{local_time()} START \{label}\n",
+    create_mode=OpenOrCreate,
+    append=true,
+  )
+  let result = @process.run(
+    moon,
+    ["bundle", "-j", "2", "--target", "native", "--warn-list=-a", "--frozen"],
+    cwd=destination,
+    stdout=Collect,
+    stderr=DuplicateStdout,
+  )
+  @fs.write_text(
+    log,
+    "\{local_time()} END   \{label} 退出码=\{result.exit_code}\n",
+    create_mode=OpenOrCreate,
+    append=true,
+  )
+  println(result.stdout_text())
+  guard result.exit_code == 0 else { fail("分叉 core 打包失败") }
+}
+
+///|
+async fn publish(
+  candidate : String,
+  destination : String,
+  previous : String,
+) -> Unit {
+  let existed = @fs.exists(destination)
+  if existed {
+    guard @fs.kind(destination, follow_symlink=false) is Directory else {
+      fail("拒绝替换非目录的生成目标：\{destination}")
+    }
+    @fs.rename(destination, previous, replace=false)
+  }
+  errdefer @async.protect_from_cancel(() => {
+    if existed {
+      @fs.rename(previous, destination, replace=false)
+    }
+  })
+  @fs.rename(candidate, destination, replace=false)
+}
+
+///|
+async fn main {
+  let work = portable(@env.get_env_var("COREFORK_WORK").unwrap_or(WORK))
+  let profile = @env.get_env_var("USERPROFILE").unwrap_or("C:/Users/afate")
+  let toolchain = portable(
+    @env.get_env_var("COREFORK_TOOLCHAIN").unwrap_or(profile + "/.moon"),
+  )
+  let home = work + "/toolhome"
+  guard @env.get_env_var("MOON_HOME").map(portable) == Some(home) else {
+    fail("请使用工作目录中可写的 MOON_HOME：\{home}")
+  }
+  guard @env.get_env_var("MOON_CORE_OVERRIDE") is None else {
+    fail("请先清除 MOON_CORE_OVERRIDE")
+  }
+  let priority = checked("powershell.exe", [
+    "-NoProfile", "-Command", "(Get-Process -Id $PID).PriorityClass",
+  ])
+  guard priority == "BelowNormal" else {
+    fail("请用 BelowNormal 优先级运行生成器")
+  }
+  let source = toolchain + "/lib/core"
+  // 补丁目录可与工作目录分开：仓库里的补丁放 async_rt/corefork/overlay，
+  // 生成物与工具链副本仍放短路径工作目录（MSVC 链接器读不了过长的对象路径）
+  let overlay = portable(
+    @env.get_env_var("COREFORK_OVERLAY").unwrap_or(work + "/overlay"),
+  )
+  let moon = home + "/bin/moon.exe"
+  let compiler = checked(toolchain + "/bin/moonc.exe", ["-v"])
+  let version = checked(toolchain + "/bin/moon.exe", ["version"])
+  guard checked(moon, ["version"]) == version &&
+    checked(home + "/bin/moonc.exe", ["-v"]) == compiler else {
+    fail("工作目录与原版工具链的版本不一致")
+  }
+  let output = work + "/gen"
+  @fs.mkdir(output, allow_exist=true)
+  let resolved_output = portable(@fs.realpath(output))
+  guard resolved_output.to_lower() ==
+    (portable(@fs.realpath(work)) + "/gen").to_lower() else {
+    fail("gen 必须是工作目录的直接子目录")
+  }
+  let stage = output + "/.corefork-stage"
+  @fs.mkdir(stage)
+  let previous = stage + "/previous"
+  let destination = output + "/core"
+  let candidate = stage + "/core"
+  let mut published = false
+  // 回滚也失败时，保留上一个完整结果，供调用者恢复。
+  defer @async.protect_from_cancel(() => {
+    if published || !@fs.exists(previous) {
+      let resolved_stage = portable(@fs.realpath(stage))
+      if resolved_stage.to_lower() ==
+        (resolved_output + "/.corefork-stage").to_lower() {
+        @fs.rmdir(stage, recursive=true)
+      }
+    } else {
+      eprintln("旧分叉仍在 \{previous}")
+    }
+  })
+  let (source_hash, source_files) = digest(source, stage)
+  verify_source(overlay, source_files)
+  let (overlay_hash, _) = digest(overlay, stage)
+  copy_source(source, candidate, overlay)
+  copy_overlay(overlay + "/replace", candidate)
+  prepare_gzip_tests(candidate)
+  for path in ["LICENSE", "async/async.mbt"] {
+    let copied = checked("git", [
+      "hash-object",
+      "--no-filters",
+      "--",
+      candidate + "/" + path,
+    ])
+    guard source_files.get(path) == Some(copied) else {
+      fail("复制后的原版文件不符：\{path}")
+    }
+  }
+  bundle(candidate, moon, work)
+  for item in [
+    ("async", "async"),
+    ("async/runtime_internal", "runtime_internal"),
+    ("async/external_loop_integration", "external_loop_integration"),
+    ("async/types", "types"),
+  ] {
+    let (pkg_path, name) = item
+    ignore(
+      checked(home + "/bin/mooninfo.exe", [
+        "-format",
+        "text",
+        candidate +
+        "/_build/native/release/bundle/" +
+        pkg_path +
+        "/" +
+        name +
+        ".mi",
+        "-o",
+        candidate + "/" + pkg_path + "/pkg.generated.mbti",
+      ]),
+    )
+  }
+  let (after_hash, _) = digest(source, stage)
+  guard after_hash == source_hash else {
+    fail("生成期间原版 core 内容发生变化")
+  }
+  let stamp : Json = {
+    "format": "1",
+    "moon": version,
+    "moonc": compiler,
+    "upstream_git_blob": source_hash,
+    "overlay_git_blob": overlay_hash,
+  }
+  @fs.write_text(candidate + "/" + STAMP, stamp.stringify(indent=2) + "\n")
+  @async.protect_from_cancel(() => {
+    publish(candidate, destination, previous)
+    published = true
+  })
+  println(
+    "已发布 \{destination}。原版 core 文件数 \{source_files.length()}，摘要 \{source_hash}，生成前后一致。",
+  )
+}

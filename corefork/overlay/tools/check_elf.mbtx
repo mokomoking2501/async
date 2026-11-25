@@ -1,0 +1,43 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn main {
+  guard @env.args() is [_, elf, nm] else {
+    fail("用法：moon run -j 2 --frozen check_elf.mbtx <ELF> <nm>")
+  }
+  let result = @process.run(
+    nm,
+    ["-P", "-g", "--defined-only", "--", elf],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  guard result.exit_code == 0 else {
+    fail(
+      "nm 无法检查 \{elf}（退出码 \{result.exit_code}）：\{result.stderr_text()}",
+    )
+  }
+  let defined = Set([])
+  for line in result.stdout_text().split("\n") {
+    let fields = line
+      .to_owned()
+      .replace_all(old="\t", new=" ")
+      .split(" ")
+      .filter(field => field != "")
+      .collect()
+    if fields is [name, "T", ..] {
+      defined.add(name.to_owned())
+    }
+  }
+  let symbols = ["async_rt_notify_from_isr", "moonbit_corefork_rt_wait"]
+  let missing = symbols.filter(symbol => !defined.contains(symbol))
+  guard missing.is_empty() else {
+    fail("\{elf} 缺少强定义的代码符号：\{missing.join(", ")}")
+  }
+  println("\{elf} 已定义：\{symbols.join(", ")}")
+}

@@ -1,0 +1,26 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/ref",
+  "moonbitlang/core/set",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/core/cmp",
+  "moonbitlang/core/async/internal/coroutine",
+  "moonbitlang/core/async/internal/event_loop",
+  "moonbitlang/core/async/aqueue",
+  "moonbitlang/core/async/semaphore",
+  "moonbitlang/core/async/cond_var",
+}
+
+import {
+  "moonbitlang/core/test",
+  "moonbitlang/core/async/internal/test_util",
+} for "test"
+
+supported_targets = "native"
+
+options(
+  "allow-experimental-packages": true,
+  experimental: true,
+  targets: { "integration.wasm.mbt": [ "wasm" ] },
+)

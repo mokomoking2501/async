@@ -1,0 +1,70 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn version(program : String, arg : String) -> String {
+  let result = @process.run(program, [arg], stdout=Collect, stderr=Collect)
+  guard result.exit_code == 0 else {
+    fail(
+      "无法读取 \{program} 的版本（退出码 \{result.exit_code}）：\{result.stderr_text()}",
+    )
+  }
+  result.stdout_text().trim().to_owned()
+}
+
+///|
+fn valid_digest(hash : String) -> Bool {
+  hash.length() == 40 &&
+  hash.iter().all(c => ('0' <= c && c <= '9') || ('a' <= c && c <= 'f'))
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, fork, moon, moonc] else {
+    fail(
+      "用法：moon run -j 2 --frozen check_fork.mbtx <分叉目录> <moon> <moonc>",
+    )
+  }
+  guard @env.get_env_var("MOON_CORE_OVERRIDE") is None else {
+    fail("请在设置 MOON_CORE_OVERRIDE 前检查分叉")
+  }
+  let path = fork + "/corefork-version.json"
+  let stamp = @json.parse(@fs.read_text(path)) catch {
+    err =>
+      fail(
+        "无法读取分叉版本戳 \{path}：\{err}。请重新生成分叉 core。",
+      )
+  }
+  guard stamp
+    is {
+      "format": "1",
+      "moon": String(expected_moon),
+      "moonc": String(expected_moonc),
+      "upstream_git_blob": String(upstream),
+      "overlay_git_blob": String(overlay),
+      ..
+    } &&
+    valid_digest(upstream) &&
+    valid_digest(overlay) else {
+    fail(
+      "分叉版本戳格式无效：\{path}。请重新生成分叉 core。",
+    )
+  }
+  let current_moon = version(moon, "version")
+  let current_moonc = version(moonc, "-v")
+  guard current_moon == expected_moon && current_moonc == expected_moonc else {
+    fail(
+      "工具链版本与分叉不一致，请重新生成分叉 core。\n" +
+      "戳中的 moon：\{expected_moon}\n当前 moon：\{current_moon}\n" +
+      "戳中的 moonc：\{expected_moonc}\n当前 moonc：\{current_moonc}",
+    )
+  }
+  println("分叉工具链版本一致：\{path}")
+}

@@ -1,0 +1,6 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/async/internal/event_loop",
+}
+
+supported_targets = "native"

@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/aqueue",
+  "Afate2023/async_poll",
+}
+
+supported_targets = "native"
+
+options("allow-experimental-packages": true)
+
+pkgtype(kind: "executable")
