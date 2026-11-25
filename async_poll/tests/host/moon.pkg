@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/socket",
+  "Afate2023/async_poll",
+} for "test"
+
+supported_targets = "native"
+
+options(
+  "allow-experimental-packages": true,
+)

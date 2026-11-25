@@ -1,0 +1,5 @@
+options(
+  "native-stub": [ "notify_thread.c" ],
+)
+
+supported_targets = "native"

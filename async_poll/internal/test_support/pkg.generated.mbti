@@ -1,0 +1,17 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Afate2023/async_poll/internal/test_support"
+
+// Values
+pub fn join_notifier() -> Unit
+
+pub fn notifier_sent() -> Bool
+
+pub fn start_notifier(Int32, FuncRef[() -> Unit]) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

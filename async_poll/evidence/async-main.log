@@ -1,0 +1,4 @@
+$ moon -C C:/cx/asynchost/_build/main-smoke-src run . --target native --frozen -j 2
+退出码 0
+
+外部宿主 async fn main 安装及唤醒通过

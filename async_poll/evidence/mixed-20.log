@@ -1,0 +1,26 @@
+$ moon test --target native --frozen -j 2 -v --filter '混合循环连续运行二十次'
+退出码 0
+
+./_build/native/debug/test/async_poll.blackbox_test.exe mixed_test.mbt:1-2
+混合回环 1/20 完成
+混合回环 2/20 完成
+混合回环 3/20 完成
+混合回环 4/20 完成
+混合回环 5/20 完成
+混合回环 6/20 完成
+混合回环 7/20 完成
+混合回环 8/20 完成
+混合回环 9/20 完成
+混合回环 10/20 完成
+混合回环 11/20 完成
+混合回环 12/20 完成
+混合回环 13/20 完成
+混合回环 14/20 完成
+混合回环 15/20 完成
+混合回环 16/20 完成
+混合回环 17/20 完成
+混合回环 18/20 完成
+混合回环 19/20 完成
+混合回环 20/20 完成
+[Afate2023/async_poll] test mixed_test.mbt:60 ("混合循环连续运行二十次") ok
+Total tests: 1, passed: 1, failed: 0.

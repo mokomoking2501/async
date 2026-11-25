@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Afate2023/async_poll"
+
+// Values
+pub fn add_poller(() -> Int64?) -> Poller
+
+pub fn install() -> Unit raise
+
+pub fn notify() -> Unit
+
+pub fn now() -> Int64
+
+// Errors
+
+// Types and methods
+type IoWaiter
+pub fn IoWaiter::has_waiters(Self) -> Bool
+pub fn IoWaiter::new() -> Self
+pub async fn IoWaiter::wait(Self) -> Unit
+pub fn IoWaiter::wake(Self) -> Unit
+
+type Poller
+pub fn Poller::remove(Self) -> Unit
+
+// Type aliases
+
+// Traits

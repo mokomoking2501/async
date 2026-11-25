@@ -1,0 +1,16 @@
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/external_loop_integration",
+  "moonbitlang/core/cmp",
+}
+
+import {
+  "Afate2023/async_poll/internal/test_support",
+} for "test"
+
+options(
+  "allow-experimental-packages": true,
+  "native-stub": [ "wake.c" ],
+)
+
+supported_targets = "native"

@@ -1,0 +1,38 @@
+$ moon test --target native --frozen -j 2 -v
+退出码 0
+
+notify_thread.c
+  正在创建库 C:\cx\asynchost\_build\native\debug\test\async_poll.internal_test.lib 和对象 C:\cx\asynchost\_build\native\debug\test\async_poll.internal_test.exp
+  正在创建库 C:\cx\asynchost\_build\native\debug\test\internal\test_support\test_support.internal_test.lib 和对象 C:\cx\asynchost\_build\native\debug\test\internal\test_support\test_support.internal_test.exp
+  正在创建库 C:\cx\asynchost\_build\native\debug\test\internal\test_support\test_support.blackbox_test.lib 和对象 C:\cx\asynchost\_build\native\debug\test\internal\test_support\test_support.blackbox_test.exp
+  正在创建库 C:\cx\asynchost\_build\native\debug\test\async_poll.blackbox_test.lib 和对象 C:\cx\asynchost\_build\native\debug\test\async_poll.blackbox_test.exp
+./_build/native/debug/test/async_poll.blackbox_test.exe poller_test.mbt:0-5/mixed_test.mbt:0-2/io_waiter_test.mbt:0-1
+混合回环 1/20 完成
+混合回环 2/20 完成
+混合回环 3/20 完成
+混合回环 4/20 完成
+混合回环 5/20 完成
+混合回环 6/20 完成
+混合回环 7/20 完成
+混合回环 8/20 完成
+混合回环 9/20 完成
+混合回环 10/20 完成
+混合回环 11/20 完成
+混合回环 12/20 完成
+混合回环 13/20 完成
+混合回环 14/20 完成
+混合回环 15/20 完成
+混合回环 16/20 完成
+混合回环 17/20 完成
+混合回环 18/20 完成
+混合回环 19/20 完成
+混合回环 20/20 完成
+[Afate2023/async_poll] test poller_test.mbt:2 ("注册与移除轮询器") ok
+[Afate2023/async_poll] test poller_test.mbt:23 ("轮询期限驱动唤醒") ok
+[Afate2023/async_poll] test poller_test.mbt:48 ("None 后消费进入等待前发出的通知") ok
+[Afate2023/async_poll] test poller_test.mbt:74 ("None 后由另一原生线程唤醒") ok
+[Afate2023/async_poll] test poller_test.mbt:110 ("回调中的新轮询器下一轮生效") ok
+[Afate2023/async_poll] test mixed_test.mbt:55 ("混合循环 TCP 回环和模拟协议栈") ok
+[Afate2023/async_poll] test mixed_test.mbt:60 ("混合循环连续运行二十次") ok
+[Afate2023/async_poll] test io_waiter_test.mbt:2 ("取消清除 IoWaiter 登记且仍可复用") ok
+Total tests: 8, passed: 8, failed: 0.
