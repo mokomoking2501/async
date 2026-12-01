@@ -20,7 +20,5 @@ import {
 supported_targets = "native"
 
 options(
-  "allow-experimental-packages": true,
-  experimental: true,
   targets: { "integration.wasm.mbt": [ "wasm" ] },
 )

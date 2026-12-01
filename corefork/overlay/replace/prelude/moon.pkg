@@ -1,0 +1,31 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/int16",
+  "moonbitlang/core/float",
+  "moonbitlang/core/bigint",
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/set",
+  "moonbitlang/core/json",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/string",
+  "moonbitlang/core/bytes",
+  "moonbitlang/core/ref",
+  "moonbitlang/core/lazy",
+  "moonbitlang/core/lexbuf",
+  "moonbitlang/core/test",
+}
+
+#cfg(not(target="wasm-gc"))
+import {
+  "moonbitlang/core/async",
+}
+
+warnings = "-test_unqualified_package"
+
+import {
+  "moonbitlang/core/test",
+} for "test"
+
+options(
+  "allow-experimental-packages": true,
+)

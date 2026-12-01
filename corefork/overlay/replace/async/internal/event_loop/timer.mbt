@@ -19,7 +19,7 @@ pub fn Timer::new(duration : Int32, callback : () -> Unit) -> Timer {
     expire_time: now() + duration.to_int64(),
     callback,
   }
-  loop_state.timers.add(timer)
+  loop_state.timers.insert(timer)
   timer
 }
 

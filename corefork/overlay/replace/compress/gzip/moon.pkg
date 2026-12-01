@@ -5,13 +5,21 @@ options(
 
 import {
   "moonbitlang/core/builtin",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/buffer",
   "moonbitlang/core/async/io",
-  "moonbitlang/core/async/internal/gzip_internal",
+  "moonbitlang/core/compress/flate",
+  "moonbitlang/core/internal/checksum",
 }
 
 import {
   "moonbitlang/core/async",
   "moonbitlang/core/async/io",
   "moonbitlang/core/encoding/utf8",
-  "moonbitlang/core/async/internal/test_util",
+  "moonbitlang/core/quickcheck",
+  "moonbitlang/core/test",
 } for "test"
+
+import {
+  "moonbitlang/core/test",
+} for "wbtest"

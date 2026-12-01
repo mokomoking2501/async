@@ -214,7 +214,7 @@ async fn copy_source(
 
 ///|
 async fn copy_overlay(from : String, to : String) -> Unit {
-  @fs.mkdir(to, allow_exist=true, recursive=true)
+  @fs.mkdir(to, allow_existing=true, recursive=true)
   for name in @fs.readdir(from, include_hidden=true) {
     let src = from + "/" + name
     let dest = to + "/" + name
@@ -228,23 +228,8 @@ async fn copy_overlay(from : String, to : String) -> Unit {
 
 ///|
 async fn prepare_gzip_tests(destination : String) -> Unit {
-  let internal_tests = destination +
-    "/async/internal/gzip_internal/gzip_internal_test.mbt"
-  let fixture = "@fs.read_binary(\"async/internal/gzip_internal/decoder.mbt\")"
-  let original = @fs.read_text(internal_tests)
-  guard original.split(fixture).count() == 5 else {
-    fail("gzip 文件夹具的四处调用已变化")
-  }
-  // 用确定性的多块数据保留四组分块测试。
-  let adapted = original
-    .replace_all(
-      old=fixture,
-      new="Bytes::makei(16384, i => ((i / 13 + i % 37) & 255).to_byte())",
-    )
-    .replace_all(old="async test \"gzip ", new="test \"gzip ")
-  @fs.write_text(internal_tests, adapted)
-  // 仅删去依赖 Node 子进程的段，保留流式编解码测试。
-  let stream_tests = destination + "/async/gzip/gzip_test.mbt"
+  // RC1 的 gzip 实现在 compress/gzip。仅裁剪其中依赖宿主的互操作测试。
+  let stream_tests = destination + "/compress/gzip/stream_test.mbt"
   let blocks = @fs.read_text(stream_tests)
     .split("///|")
     .map(block => block.to_owned())
@@ -256,6 +241,23 @@ async fn prepare_gzip_tests(destination : String) -> Unit {
     fail("gzip 的 Node 互操作测试边界已变化")
   }
   @fs.write_text(stream_tests, retained.join("///|"))
+}
+
+///|
+async fn prepare_prelude(destination : String) -> Unit {
+  let prelude = destination + "/prelude/prelude.mbt"
+  let blocks = @fs.read_text(prelude)
+    .split("///|")
+    .map(block => block.to_owned())
+    .collect()
+  let retained = blocks.filter(block => {
+    block.trim() != "pub using @stdio {stdin, stdout, stderr}"
+  })
+  guard blocks.length() - retained.length() == 1 else {
+    fail("prelude 的标准流再导出已变化")
+  }
+  @fs.write_text(prelude, retained.join("///|"))
+  @fs.remove(destination + "/prelude/stdio_test.mbt")
 }
 
 ///|
@@ -345,7 +347,7 @@ async fn main {
     fail("工作目录与原版工具链的版本不一致")
   }
   let output = work + "/gen"
-  @fs.mkdir(output, allow_exist=true)
+  @fs.mkdir(output, allow_existing=true)
   let resolved_output = portable(@fs.realpath(output))
   guard resolved_output.to_lower() ==
     (portable(@fs.realpath(work)) + "/gen").to_lower() else {
@@ -363,7 +365,7 @@ async fn main {
       let resolved_stage = portable(@fs.realpath(stage))
       if resolved_stage.to_lower() ==
         (resolved_output + "/.corefork-stage").to_lower() {
-        @fs.rmdir(stage, recursive=true)
+        @fs.remove(stage, recursive=true)
       }
     } else {
       eprintln("旧分叉仍在 \{previous}")
@@ -375,6 +377,7 @@ async fn main {
   copy_source(source, candidate, overlay)
   copy_overlay(overlay + "/replace", candidate)
   prepare_gzip_tests(candidate)
+  prepare_prelude(candidate)
   for path in ["LICENSE", "async/async.mbt"] {
     let copied = checked("git", [
       "hash-object",
@@ -387,12 +390,14 @@ async fn main {
     }
   }
   bundle(candidate, moon, work)
-  for item in [
-    ("async", "async"),
-    ("async/runtime_internal", "runtime_internal"),
-    ("async/external_loop_integration", "external_loop_integration"),
-    ("async/types", "types"),
-  ] {
+  for
+    item in [
+      ("async", "async"),
+      ("async/runtime_internal", "runtime_internal"),
+      ("async/external_loop_integration", "external_loop_integration"),
+      ("async/types", "types"),
+      ("prelude", "prelude"),
+    ] {
     let (pkg_path, name) = item
     ignore(
       checked(home + "/bin/mooninfo.exe", [

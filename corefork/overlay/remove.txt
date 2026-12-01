@@ -5,9 +5,10 @@ async/internal/c_buffer
 async/internal/env_util
 async/internal/errno_util
 async/internal/fd_util
+async/internal/pipe
+async/internal/tls_util
 async/js_async
 async/os_error
-async/pipe
 async/process
 async/raw_fd
 async/shell
@@ -16,5 +17,6 @@ async/socket
 async/stdio
 async/test_programs
 async/tls
+async/tty
 async/types
 async/websocket

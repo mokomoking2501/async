@@ -11,9 +11,5 @@ import {
 supported_targets = "native"
 
 options(
-  "allow-experimental-packages": [
-    "moonbitlang/core/async/external_loop_integration",
-    "moonbitlang/core/async/types",
-  ],
   "native-stub": [ "rt_port.c" ],
 )
