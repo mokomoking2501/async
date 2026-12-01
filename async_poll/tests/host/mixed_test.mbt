@@ -17,7 +17,8 @@ async fn serial_case(body : async () -> Unit) -> Unit {
 async fn exchange_with_poller() -> Unit {
   let listener = @socket.TcpServer(@socket.Addr::parse("127.0.0.1:0"))
   defer listener.close()
-  assert_true(listener.addr.port() > 0)
+  let addr = listener.local_addr()
+  assert_true(addr.port > 0)
   let waiter = @async_poll.IoWaiter::new()
   let request_received = Ref(false)
   let state = Ref(0)
@@ -41,7 +42,7 @@ async fn exchange_with_poller() -> Unit {
   defer poller.remove()
   @async.with_task_group(group => {
     group.spawn_bg(() => {
-      let (conn, _) = listener.accept()
+      let conn = listener.accept()
       defer conn.close()
       assert_eq(conn.read_exactly(4), b"ping")
       request_received.val = true
@@ -57,7 +58,7 @@ async fn exchange_with_poller() -> Unit {
       }
       mock_finished.val = true
     })
-    let client = @socket.Tcp::connect(listener.addr)
+    let client = @socket.Tcp::connect(addr)
     defer client.close()
     client.write(b"ping")
     assert_eq(client.read_exactly(5), b"pong!")
