@@ -67,4 +67,43 @@ async fn main {
     )
   }
   println("分叉工具链版本一致：\{path}")
+  // 剔除清单里的包在 async/ 与 async/internal/ 两层。
+  let placeholders = check_placeholders(fork + "/async") +
+    check_placeholders(fork + "/async/internal")
+  println("宿主子包空占位 \{placeholders} 个，都只有 moon.pkg 且内容未改")
+}
+
+///|
+/// generate.mbtx 给剔除的宿主子包写的空占位包的 moon.pkg 全文，两边必须一致。
+let placeholder_pkg : String = "// 分叉 core 不带这个宿主子包；空占位只让整工作区解析通过，固件不链接它。\n" +
+  "supported_targets = \"native\"\n"
+
+///|
+/// 找出 async 下所有占位包（moon.pkg 以占位注释开头），要求目录里只有 moon.pkg、
+/// 内容与生成器写的完全一致；有人往占位包里加了代码或改了 moon.pkg 就失败。
+async fn check_placeholders(root : String) -> Int {
+  let marker = placeholder_pkg.split("\n").next().unwrap().to_owned()
+  let mut count = 0
+  for name in @fs.readdir(root, sort=true) {
+    let dir = root + "/" + name
+    let pkg = dir + "/moon.pkg"
+    if !@fs.exists(pkg) {
+      continue
+    }
+    let text = @fs.read_text(pkg).replace_all(old="\r\n", new="\n")
+    if !text.has_prefix(marker) {
+      continue
+    }
+    guard text == placeholder_pkg else {
+      fail("占位包的 moon.pkg 被改过：\{pkg}。请重新生成分叉 core。")
+    }
+    let entries = @fs.readdir(dir, sort=true).filter(entry => entry != "moon.pkg")
+    guard entries.is_empty() else {
+      fail(
+        "占位包里多了文件：\{dir} 含 \{entries}。占位包只能有 moon.pkg，请重新生成分叉 core。",
+      )
+    }
+    count += 1
+  }
+  count
 }

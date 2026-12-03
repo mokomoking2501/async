@@ -244,6 +244,28 @@ async fn prepare_gzip_tests(destination : String) -> Unit {
 }
 
 ///|
+/// 剔除的宿主子包（async/process、async/socket 等）在分叉里留一个空占位包。
+/// 工作区里有宿主工具按约定导入这些 core 包；固件构建解析整个 moon.work 时，
+/// 包不存在就整体失败。空包只让解析通过，不导出任何东西，固件也不会链接到它。
+async fn write_host_placeholders(
+  source : String,
+  destination : String,
+  overlay : String,
+) -> Unit {
+  for path in lines(@fs.read_text(overlay + "/remove.txt")) {
+    let pkg = "/" + path + "/moon.pkg"
+    if @fs.exists(source + pkg) && !@fs.exists(destination + pkg) {
+      @fs.mkdir(destination + "/" + path, allow_existing=true, recursive=true)
+      @fs.write_text(
+        destination + pkg,
+        "// 分叉 core 不带这个宿主子包；空占位只让整工作区解析通过，固件不链接它。\n" +
+        "supported_targets = \"native\"\n",
+      )
+    }
+  }
+}
+
+///|
 async fn prepare_prelude(destination : String) -> Unit {
   let prelude = destination + "/prelude/prelude.mbt"
   let blocks = @fs.read_text(prelude)
@@ -378,6 +400,7 @@ async fn main {
   copy_overlay(overlay + "/replace", candidate)
   prepare_gzip_tests(candidate)
   prepare_prelude(candidate)
+  write_host_placeholders(source, candidate, overlay)
   for path in ["LICENSE", "async/async.mbt"] {
     let copied = checked("git", [
       "hash-object",
