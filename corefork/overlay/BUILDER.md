@@ -22,6 +22,19 @@ moon run -j 2 --target wasm --frozen <async_rt>/corefork/overlay/generate.mbtx
 `overlay/probe/moon.pkg` 复制到隔离探针模块，再在独立 `moon.work` 中加入
 `Afate2023/async_poll` 的本地模块。
 
+## 剔除包的空占位（长期做法）
+
+`remove.txt` 剔除的宿主子包（`async/process`、`async/socket`、`async/fs` 等）在
+`gen/core` 里各留一个只含 `moon.pkg` 的空包。固件构建会解析整个 `moon.work`，
+而工作区里的宿主包和工具（opcua、tlsstack、engtools、rzn2l tooling、swf_mel1 等）
+都按约定导入 core/async 的这些子包；没有占位，解析阶段就报
+`Cannot find import`，挡住所有固件。占位包不导出任何东西，固件代码若真的引用
+其中的定义，仍会在编译期报错。
+
+用户 2026-12-05 定：占位包作为工作区通用做法长期保留，宿主工具不为此挪出
+固件模块。生成器负责写占位，`check_fork.mbtx` 校验占位目录只有 `moon.pkg`
+且内容与生成器一致；每次重生 `gen/core` 后照常跑 `check_fork`。
+
 ## 构建和链接顺序
 
 1. 在设定 `MOON_CORE_OVERRIDE` 之前，以宿主原版 core 运行下方的
